@@ -26,3 +26,30 @@ Stage Summary:
 - Blueprint Portal with PDF/Word export and WhatsApp/Email submission routing
 - All responsive from 320px mobile to 4K desktop
 - Zero lint errors, zero console errors
+
+---
+Task ID: 2
+Agent: Main Architect
+Task: Fix multilingual visibility, add cinematic splash screen, add founder portrait
+
+Work Log:
+- Redesigned language selector to be much more prominent: added Languages icon, glow effects, larger dropdown with header, shadow glow
+- Added language options directly inside mobile hamburger menu for easy access on mobile
+- Created SplashScreen component with cinematic particle assembly animation:
+  * Thousands of micro-glitter particles float fluidly with organic physics
+  * Particles dynamically gravitate toward center after 1.5s
+  * Logo reveal with blur-to-crisp animation, glow ring, and gradient text
+  * "SOVEREIGN TECHNOLOGY" subtitle appears with tracking animation
+  * Smooth fade-out transition to main app after 5.5s
+- Added founder portrait photo (henock-portrait.jpg) to Biography tab
+  * Circular portrait with animated neon glow rings (cyan + violet)
+  * Two orbiting neon dots (cyan and violet) circling the portrait
+  * Scanline gradient overlay for futuristic effect
+  * Spring animation on initial reveal
+- Browser verified: splash screen plays and completes, all 4 languages work (EN, FR, Lingála, Kiswahili), portrait renders in biography, mobile menu includes language options, zero errors
+
+Stage Summary:
+- Multilingual selector now highly visible with Languages icon, glow, and prominent dropdown
+- Cinematic splash screen with particle-to-logo assembly animation
+- Founder portrait with futuristic neon ring effects
+- All changes lint-clean and error-free

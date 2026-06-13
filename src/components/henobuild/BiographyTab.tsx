@@ -43,40 +43,78 @@ export default function BiographyTab({ lang }: BiographyTabProps) {
 
       {/* Split layout */}
       <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-        {/* Left: Avatar & Bio */}
+        {/* Left: Portrait & Bio */}
         <motion.div
           initial={{ x: -40, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
           className="space-y-6"
         >
-          {/* Geometric avatar placeholder */}
-          <div className="relative mx-auto w-48 h-48 sm:w-56 sm:h-56 lg:w-64 lg:h-64">
-            {/* Outer glow ring */}
-            <div className="absolute inset-0 rounded-full border-2 border-neon-cyan/30 animate-pulse" />
-            <div className="absolute inset-2 rounded-full border border-neon-violet/20 animate-pulse" style={{ animationDelay: '1s' }} />
+          {/* Founder Portrait */}
+          <div className="relative mx-auto w-56 h-56 sm:w-64 sm:h-64 lg:w-72 lg:h-72">
+            {/* Animated glow rings */}
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.3, duration: 0.8 }}
+              className="absolute -inset-3 rounded-full border-2 border-neon-cyan/30 animate-pulse"
+            />
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.5, duration: 0.8 }}
+              className="absolute -inset-1.5 rounded-full border border-neon-violet/20 animate-pulse"
+              style={{ animationDelay: '1s' }}
+            />
             
-            {/* Inner geometric design */}
-            <div className="absolute inset-4 rounded-full glass border-glow-cyan flex items-center justify-center overflow-hidden">
-              {/* Geometric pattern */}
-              <div className="absolute inset-0 opacity-20">
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-32 h-32 border border-neon-cyan rotate-45" />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 border border-neon-violet rotate-12" />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 border border-neon-emerald -rotate-45" />
-              </div>
-              
-              {/* Initials */}
-              <span className="relative z-10 fluid-text-4xl font-bold bg-clip-text text-transparent gradient-tricolor">
-                HAO
-              </span>
-            </div>
+            {/* Photo container */}
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: 0.4, duration: 0.6, type: 'spring', stiffness: 120 }}
+              className="absolute inset-0 rounded-full overflow-hidden border-2 border-neon-cyan/40"
+              style={{
+                boxShadow: '0 0 30px rgba(0,245,255,0.2), 0 0 60px rgba(139,92,246,0.1), inset 0 0 30px rgba(0,245,255,0.05)',
+              }}
+            >
+              <img
+                src="/henock-portrait.jpg"
+                alt="Henock Aduma Omokoko - Founder & CEO of HenoBuild"
+                className="w-full h-full object-cover"
+                style={{
+                  filter: 'contrast(1.1) brightness(0.95)',
+                }}
+              />
+              {/* Scanline overlay for futuristic feel */}
+              <div className="absolute inset-0 bg-gradient-to-b from-neon-cyan/5 via-transparent to-neon-violet/5 pointer-events-none" />
+            </motion.div>
 
-            {/* Orbiting dot */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-neon-cyan shadow-[0_0_10px_rgba(0,245,255,0.8)]" style={{ animation: 'float 3s ease-in-out infinite' }} />
+            {/* Orbiting neon dot */}
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+              className="absolute -inset-4"
+            >
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-neon-cyan shadow-[0_0_12px_rgba(0,245,255,0.9)]" />
+            </motion.div>
+
+            {/* Secondary orbiting dot */}
+            <motion.div
+              animate={{ rotate: -360 }}
+              transition={{ duration: 12, repeat: Infinity, ease: 'linear' }}
+              className="absolute -inset-6"
+            >
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-2 h-2 rounded-full bg-neon-violet shadow-[0_0_10px_rgba(139,92,246,0.8)]" />
+            </motion.div>
           </div>
 
           {/* Name & Roles */}
-          <div className="text-center lg:text-left">
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.6 }}
+            className="text-center lg:text-left"
+          >
             <h3 className="fluid-text-2xl font-bold text-foreground mb-1">
               Henock Aduma Omokoko
             </h3>
@@ -88,21 +126,32 @@ export default function BiographyTab({ lang }: BiographyTabProps) {
               {roles.map((role) => {
                 const Icon = role.icon;
                 return (
-                  <div key={role.key} className="glass rounded-xl px-4 py-2 border-glow-cyan flex items-center gap-2">
+                  <motion.div
+                    key={role.key}
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: 0.8 }}
+                    className="glass rounded-xl px-4 py-2 border-glow-cyan flex items-center gap-2"
+                  >
                     <Icon className={`w-4 h-4 ${role.color}`} />
                     <span className="fluid-text-sm font-medium">{t(lang, role.key)}</span>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
-          </div>
+          </motion.div>
 
           {/* Bio text */}
-          <div className="glass rounded-2xl p-5 sm:p-6 border-glow-violet">
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={{ delay: 0.9 }}
+            className="glass rounded-2xl p-5 sm:p-6 border-glow-violet"
+          >
             <p className="fluid-text-sm sm:fluid-text-base text-muted-foreground leading-relaxed">
               {t(lang, 'bio.description')}
             </p>
-          </div>
+          </motion.div>
         </motion.div>
 
         {/* Right: Animated Timeline */}
