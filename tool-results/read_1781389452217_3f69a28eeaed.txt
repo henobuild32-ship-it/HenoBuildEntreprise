@@ -1,0 +1,803 @@
+     1→'use client';
+     2→
+     3→import { motion, AnimatePresence } from 'framer-motion';
+     4→import { Language, t } from '@/lib/i18n';
+     5→import { useState, useMemo, useCallback } from 'react';
+     6→import {
+     7→  ChevronRight, ChevronLeft, Download, FileText, FileDown,
+     8→  Send, MessageCircle, Mail, Check, AlertCircle, Tag
+     9→} from 'lucide-react';
+    10→
+    11→interface BlueprintTabProps {
+    12→  lang: Language;
+    13→}
+    14→
+    15→interface FormData {
+    16→  fullName: string;
+    17→  company: string;
+    18→  email: string;
+    19→  phone: string;
+    20→  specs: string[];
+    21→  projectTitle: string;
+    22→  scope: string;
+    23→  budget: number;
+    24→  timeline: number;
+    25→}
+    26→
+    27→const specOptions = [
+    28→  { key: 'bp.step2.automation', value: 'automation' },
+    29→  { key: 'bp.step2.mobile', value: 'mobile' },
+    30→  { key: 'bp.step2.desktop', value: 'desktop' },
+    31→  { key: 'bp.step2.web', value: 'web' },
+    32→  { key: 'bp.step2.hardware', value: 'hardware' },
+    33→];
+    34→
+    35→const budgetLabels: Record<Language, string[]> = {
+    36→  en: ['Seed', 'Growth', 'Enterprise', 'Sovereign'],
+    37→  fr: ['Amorçage', 'Croissance', 'Entreprise', 'Souverain'],
+    38→  ln: ['Mbongo ya ebandeli', 'Kopola', 'Entreprise', 'Souverain'],
+    39→  sw: ['Chanzo', 'Kukua', 'Biashara', 'Mamlaka'],
+    40→};
+    41→
+    42→function generateSerialNumber(): string {
+    43→  const prefix = 'HB';
+    44→  const timestamp = Date.now().toString(36).toUpperCase();
+    45→  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+    46→  return `${prefix}-${timestamp}-${random}`;
+    47→}
+    48→
+    49→function extractKeywords(text: string): string[] {
+    50→  const techKeywords = [
+    51→    'automation', 'IoT', 'AI', 'ML', 'mobile', 'desktop', 'web', 'hardware',
+    52→    'cloud', 'API', 'database', 'microservices', 'React', 'Node', 'Python',
+    53→    'autommatisation', 'nuage', 'base de données', 'automatique',
+    54→    'Flutter', 'Firebase', 'Kubernetes', 'Docker', 'blockchain',
+    55→    'robot', 'sensor', 'capteur', 'energie', 'energy', 'solar', 'solaire',
+    56→    'marketplace', 'ecommerce', 'payment', 'paiement',
+    57→  ];
+    58→  const lower = text.toLowerCase();
+    59→  return techKeywords.filter(kw => lower.includes(kw.toLowerCase()));
+    60→}
+    61→
+    62→export default function BlueprintTab({ lang }: BlueprintTabProps) {
+    63→  const [step, setStep] = useState(1);
+    64→  const [formData, setFormData] = useState<FormData>({
+    65→    fullName: '',
+    66→    company: '',
+    67→    email: '',
+    68→    phone: '',
+    69→    specs: [],
+    70→    projectTitle: '',
+    71→    scope: '',
+    72→    budget: 2,
+    73→    timeline: 6,
+    74→  });
+    75→  const [errors, setErrors] = useState<Record<string, string>>({});
+    76→  const [showSubmitModal, setShowSubmitModal] = useState(false);
+    77→  const serialNumber = useMemo(() => generateSerialNumber(), []);
+    78→
+    79→  const updateField = useCallback((field: keyof FormData, value: string | number | string[]) => {
+    80→    setFormData(prev => ({ ...prev, [field]: value }));
+    81→    setErrors(prev => ({ ...prev, [field]: '' }));
+    82→  }, []);
+    83→
+    84→  const toggleSpec = useCallback((value: string) => {
+    85→    setFormData(prev => ({
+    86→      ...prev,
+    87→      specs: prev.specs.includes(value)
+    88→        ? prev.specs.filter(s => s !== value)
+    89→        : [...prev.specs, value],
+    90→    }));
+    91→  }, []);
+    92→
+    93→  const validateStep = (s: number): boolean => {
+    94→    const newErrors: Record<string, string> = {};
+    95→    if (s === 1) {
+    96→      if (!formData.fullName.trim()) newErrors.fullName = t(lang, 'bp.validation.required');
+    97→      if (!formData.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email))
+    98→        newErrors.email = t(lang, 'bp.validation.email');
+    99→      if (formData.phone && !/^(\+243|0)\d{9}$/.test(formData.phone.replace(/\s/g, '')))
+   100→        newErrors.phone = t(lang, 'bp.validation.phone');
+   101→    }
+   102→    if (s === 2) {
+   103→      if (formData.specs.length === 0) newErrors.specs = t(lang, 'bp.validation.required');
+   104→    }
+   105→    if (s === 3) {
+   106→      if (!formData.projectTitle.trim()) newErrors.projectTitle = t(lang, 'bp.validation.required');
+   107→      if (formData.scope.length < 10) newErrors.scope = t(lang, 'bp.validation.minChars');
+   108→    }
+   109→    setErrors(newErrors);
+   110→    return Object.keys(newErrors).length === 0;
+   111→  };
+   112→
+   113→  const nextStep = () => {
+   114→    if (validateStep(step)) {
+   115→      setStep(s => Math.min(s + 1, 4));
+   116→    }
+   117→  };
+   118→
+   119→  const prevStep = () => setStep(s => Math.max(s - 1, 1));
+   120→
+   121→  const keywords = useMemo(() => extractKeywords(formData.scope + ' ' + formData.projectTitle), [formData.scope, formData.projectTitle]);
+   122→
+   123→  const budgetLevel = budgetLabels[lang][Math.min(formData.budget - 1, 3)] || budgetLabels.en[formData.budget - 1];
+   124→
+   125→  // Build blueprint text for export
+   126→  const blueprintText = useMemo(() => {
+   127→    const specNames = formData.specs.map(s => {
+   128→      const opt = specOptions.find(o => o.value === s);
+   129→      return opt ? t(lang, opt.key) : s;
+   130→    });
+   131→    return `
+   132→${t(lang, 'bp.preview.title')}
+   133→${'='.repeat(50)}
+   134→
+   135→${t(lang, 'bp.preview.serial')}: ${serialNumber}
+   136→Date: ${new Date().toISOString()}
+   137→Generated by HenoBuild Blueprint Engine
+   138→
+   139→--- ${t(lang, 'bp.preview.client')} ---
+   140→${t(lang, 'bp.step1.fullName')}: ${formData.fullName}
+   141→${t(lang, 'bp.step1.company')}: ${formData.company}
+   142→${t(lang, 'bp.step1.email')}: ${formData.email}
+   143→${t(lang, 'bp.step1.phone')}: ${formData.phone}
+   144→
+   145→--- ${t(lang, 'bp.preview.specs')} ---
+   146→${specNames.join(', ')}
+   147→
+   148→--- ${t(lang, 'bp.preview.project')} ---
+   149→${t(lang, 'bp.step3.projectTitle')}: ${formData.projectTitle}
+   150→
+   151→${t(lang, 'bp.step3.scope')}:
+   152→${formData.scope}
+   153→
+   154→--- ${t(lang, 'bp.preview.constraints')} ---
+   155→${t(lang, 'bp.step4.budget')}: ${budgetLevel} (Tier ${formData.budget}/4)
+   156→${t(lang, 'bp.step4.timeline')}: ${formData.timeline} ${t(lang, 'bp.step4.months')}
+   157→
+   158→${'='.repeat(50)}
+   159→HenoBuild — Sovereign Technology. African Excellence.
+   160→    `.trim();
+   161→  }, [formData, lang, serialNumber, budgetLevel]);
+   162→
+   163→  const exportPDF = async () => {
+   164→    const { jsPDF } = await import('jspdf');
+   165→    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+   166→    
+   167→    // Background
+   168→    doc.setFillColor(10, 10, 15);
+   169→    doc.rect(0, 0, 210, 297, 'F');
+   170→    
+   171→    // Header line
+   172→    doc.setDrawColor(0, 245, 255);
+   173→    doc.setLineWidth(0.5);
+   174→    doc.line(20, 25, 190, 25);
+   175→    
+   176→    // Title
+   177→    doc.setTextColor(0, 245, 255);
+   178→    doc.setFontSize(16);
+   179→    doc.setFont('helvetica', 'bold');
+   180→    doc.text(t(lang, 'bp.preview.title'), 105, 20, { align: 'center' });
+   181→    
+   182→    // Serial
+   183→    doc.setTextColor(139, 92, 246);
+   184→    doc.setFontSize(9);
+   185→    doc.setFont('helvetica', 'normal');
+   186→    doc.text(`${t(lang, 'bp.preview.serial')}: ${serialNumber}`, 20, 35);
+   187→    doc.text(`Date: ${new Date().toISOString()}`, 20, 40);
+   188→    
+   189→    // Sections
+   190→    let y = 50;
+   191→    const sections = [
+   192→      { title: t(lang, 'bp.preview.client'), lines: [
+   193→        `${t(lang, 'bp.step1.fullName')}: ${formData.fullName}`,
+   194→        `${t(lang, 'bp.step1.company')}: ${formData.company}`,
+   195→        `${t(lang, 'bp.step1.email')}: ${formData.email}`,
+   196→        `${t(lang, 'bp.step1.phone')}: ${formData.phone}`,
+   197→      ]},
+   198→      { title: t(lang, 'bp.preview.specs'), lines: [
+   199→        formData.specs.map(s => { const opt = specOptions.find(o => o.value === s); return opt ? t(lang, opt.key) : s; }).join(', '),
+   200→      ]},
+   201→      { title: t(lang, 'bp.preview.project'), lines: [
+   202→        `${t(lang, 'bp.step3.projectTitle')}: ${formData.projectTitle}`,
+   203→        '',
+   204→        formData.scope,
+   205→      ]},
+   206→      { title: t(lang, 'bp.preview.constraints'), lines: [
+   207→        `${t(lang, 'bp.step4.budget')}: ${budgetLevel} (Tier ${formData.budget}/4)`,
+   208→        `${t(lang, 'bp.step4.timeline')}: ${formData.timeline} ${t(lang, 'bp.step4.months')}`,
+   209→      ]},
+   210→    ];
+   211→
+   212→    sections.forEach(section => {
+   213→      // Section header
+   214→      doc.setDrawColor(16, 185, 129);
+   215→      doc.setLineWidth(0.3);
+   216→      doc.line(20, y, 190, y);
+   217→      y += 5;
+   218→      
+   219→      doc.setTextColor(16, 185, 129);
+   220→      doc.setFontSize(11);
+   221→      doc.setFont('helvetica', 'bold');
+   222→      doc.text(section.title, 20, y);
+   223→      y += 7;
+   224→      
+   225→      doc.setTextColor(200, 200, 220);
+   226→      doc.setFontSize(9);
+   227→      doc.setFont('helvetica', 'normal');
+   228→      section.lines.forEach(line => {
+   229→        if (y > 275) {
+   230→          doc.addPage();
+   231→          doc.setFillColor(10, 10, 15);
+   232→          doc.rect(0, 0, 210, 297, 'F');
+   233→          y = 20;
+   234→        }
+   235→        const lines = doc.splitTextToSize(line, 165);
+   236→        doc.text(lines, 25, y);
+   237→        y += lines.length * 5;
+   238→      });
+   239→      y += 5;
+   240→    });
+   241→    
+   242→    // Footer
+   243→    doc.setDrawColor(0, 245, 255);
+   244→    doc.line(20, 280, 190, 280);
+   245→    doc.setTextColor(0, 245, 255);
+   246→    doc.setFontSize(8);
+   247→    doc.text('HenoBuild — Sovereign Technology. African Excellence.', 105, 287, { align: 'center' });
+   248→    
+   249→    doc.save(`HenoBuild-Blueprint-${serialNumber}.pdf`);
+   250→  };
+   251→
+   252→  const exportWord = async () => {
+   253→    const { Document, Packer, Paragraph, TextRun, HeadingLevel, BorderStyle, AlignmentType } = await import('docx');
+   254→    
+   255→    const doc = new Document({
+   256→      sections: [{
+   257→        properties: {},
+   258→        children: [
+   259→          new Paragraph({
+   260→            children: [
+   261→              new TextRun({
+   262→                text: t(lang, 'bp.preview.title'),
+   263→                bold: true,
+   264→                size: 28,
+   265→                color: '00F5FF',
+   266→              }),
+   267→            ],
+   268→            heading: HeadingLevel.HEADING_1,
+   269→            alignment: AlignmentType.CENTER,
+   270→          }),
+   271→          new Paragraph({
+   272→            children: [
+   273→              new TextRun({ text: `${t(lang, 'bp.preview.serial')}: ${serialNumber}`, size: 18, color: '8B5CF6' }),
+   274→            ],
+   275→          }),
+   276→          new Paragraph({
+   277→            children: [
+   278→              new TextRun({ text: `Date: ${new Date().toISOString()}`, size: 18, color: '8B5CF6' }),
+   279→            ],
+   280→          }),
+   281→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   282→          
+   283→          // Client Info
+   284→          new Paragraph({
+   285→            children: [new TextRun({ text: t(lang, 'bp.preview.client'), bold: true, size: 22, color: '10B981' })],
+   286→            heading: HeadingLevel.HEADING_2,
+   287→          }),
+   288→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step1.fullName')}: ${formData.fullName}`, size: 20 })] }),
+   289→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step1.company')}: ${formData.company}`, size: 20 })] }),
+   290→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step1.email')}: ${formData.email}`, size: 20 })] }),
+   291→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step1.phone')}: ${formData.phone}`, size: 20 })] }),
+   292→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   293→          
+   294→          // Specs
+   295→          new Paragraph({
+   296→            children: [new TextRun({ text: t(lang, 'bp.preview.specs'), bold: true, size: 22, color: '10B981' })],
+   297→            heading: HeadingLevel.HEADING_2,
+   298→          }),
+   299→          new Paragraph({
+   300→            children: [new TextRun({
+   301→              text: formData.specs.map(s => { const opt = specOptions.find(o => o.value === s); return opt ? t(lang, opt.key) : s; }).join(', '),
+   302→              size: 20
+   303→            })]
+   304→          }),
+   305→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   306→          
+   307→          // Project
+   308→          new Paragraph({
+   309→            children: [new TextRun({ text: t(lang, 'bp.preview.project'), bold: true, size: 22, color: '10B981' })],
+   310→            heading: HeadingLevel.HEADING_2,
+   311→          }),
+   312→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step3.projectTitle')}: ${formData.projectTitle}`, size: 20 })] }),
+   313→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   314→          new Paragraph({ children: [new TextRun({ text: formData.scope, size: 20 })] }),
+   315→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   316→          
+   317→          // Constraints
+   318→          new Paragraph({
+   319→            children: [new TextRun({ text: t(lang, 'bp.preview.constraints'), bold: true, size: 22, color: '10B981' })],
+   320→            heading: HeadingLevel.HEADING_2,
+   321→          }),
+   322→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step4.budget')}: ${budgetLevel} (Tier ${formData.budget}/4)`, size: 20 })] }),
+   323→          new Paragraph({ children: [new TextRun({ text: `${t(lang, 'bp.step4.timeline')}: ${formData.timeline} ${t(lang, 'bp.step4.months')}`, size: 20 })] }),
+   324→          new Paragraph({ children: [new TextRun({ text: '' })] }),
+   325→          
+   326→          // Footer
+   327→          new Paragraph({
+   328→            children: [new TextRun({ text: 'HenoBuild — Sovereign Technology. African Excellence.', size: 16, color: '00F5FF', italics: true })],
+   329→            alignment: AlignmentType.CENTER,
+   330→          }),
+   331→        ],
+   332→      }],
+   333→    });
+   334→    
+   335→    const blob = await Packer.toBlob(doc);
+   336→    const { saveAs } = await import('file-saver');
+   337→    saveAs(blob, `HenoBuild-Blueprint-${serialNumber}.docx`);
+   338→  };
+   339→
+   340→  const openWhatsApp = () => {
+   341→    const specNames = formData.specs.map(s => {
+   342→      const opt = specOptions.find(o => o.value === s);
+   343→      return opt ? t(lang, opt.key) : s;
+   344→    });
+   345→    const message = `🔧 *HenoBuild Blueprint Submission*\n\n` +
+   346→      `📋 *Serial:* ${serialNumber}\n\n` +
+   347→      `👤 *Client:* ${formData.fullName}\n🏢 *Company:* ${formData.company}\n📧 *Email:* ${formData.email}\n📱 *Phone:* ${formData.phone}\n\n` +
+   348→      `⚙️ *Specs:* ${specNames.join(', ')}\n\n` +
+   349→      `📌 *Project:* ${formData.projectTitle}\n\n` +
+   350→      `📝 *Scope:* ${formData.scope}\n\n` +
+   351→      `💰 *Budget:* ${budgetLevel} (Tier ${formData.budget}/4)\n⏱️ *Timeline:* ${formData.timeline} ${t(lang, 'bp.step4.months')}`;
+   352→    
+   353→    window.open(`https://wa.me/243990601417?text=${encodeURIComponent(message)}`, '_blank');
+   354→    setShowSubmitModal(false);
+   355→  };
+   356→
+   357→  const openEmail = () => {
+   358→    const subject = `[HenoBuild Blueprint] - New Project Submission - ${formData.projectTitle}`;
+   359→    const body = blueprintText;
+   360→    window.open(`mailto:henockaduma2@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
+   361→    setShowSubmitModal(false);
+   362→  };
+   363→
+   364→  const stepProgress = (step / 4) * 100;
+   365→
+   366→  return (
+   367→    <div className="relative z-10 min-h-[85vh] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+   368→      {/* Header */}
+   369→      <motion.div
+   370→        initial={{ y: 20, opacity: 0 }}
+   371→        animate={{ y: 0, opacity: 1 }}
+   372→        className="text-center mb-8"
+   373→      >
+   374→        <h2 className="fluid-text-3xl sm:fluid-text-4xl font-bold mb-2">
+   375→          <span className="bg-clip-text text-transparent gradient-tricolor">
+   376→            {t(lang, 'bp.title')}
+   377→          </span>
+   378→        </h2>
+   379→        <p className="fluid-text-base text-muted-foreground max-w-xl mx-auto">
+   380→          {t(lang, 'bp.subtitle')}
+   381→        </p>
+   382→      </motion.div>
+   383→
+   384→      {/* Progress bar */}
+   385→      <div className="max-w-4xl mx-auto mb-8">
+   386→        <div className="h-1.5 rounded-full bg-secondary overflow-hidden">
+   387→          <motion.div
+   388→            className="h-full gradient-cyan-violet rounded-full"
+   389→            initial={{ width: '0%' }}
+   390→            animate={{ width: `${stepProgress}%` }}
+   391→            transition={{ duration: 0.4 }}
+   392→          />
+   393→        </div>
+   394→        <div className="flex justify-between mt-2">
+   395→          {[1, 2, 3, 4].map(s => (
+   396→            <button
+   397→              key={s}
+   398→              onClick={() => s < step && setStep(s)}
+   399→              className={`fluid-text-xs font-mono transition-colors ${s <= step ? 'text-neon-cyan' : 'text-muted-foreground'}`}
+   400→            >
+   401→              Step {s}
+   402→            </button>
+   403→          ))}
+   404→        </div>
+   405→      </div>
+   406→
+   407→      {/* Main content: form + preview */}
+   408→      <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6">
+   409→        {/* Left: Form */}
+   410→        <motion.div
+   411→          initial={{ x: -20, opacity: 0 }}
+   412→          animate={{ x: 0, opacity: 1 }}
+   413→          className="glass rounded-2xl p-5 sm:p-6 border-glow-cyan"
+   414→        >
+   415→          <AnimatePresence mode="wait">
+   416→            {step === 1 && (
+   417→              <motion.div key="s1" initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -20, opacity: 0 }} className="space-y-4">
+   418→                <h3 className="fluid-text-lg font-semibold text-neon-cyan">{t(lang, 'bp.step1')}</h3>
+   419→                
+   420→                <div className="space-y-1">
+   421→                  <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step1.fullName')} *</label>
+   422→                  <input
+   423→                    type="text"
+   424→                    value={formData.fullName}
+   425→                    onChange={e => updateField('fullName', e.target.value)}
+   426→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 focus:border-neon-cyan focus:ring-1 focus:ring-neon-cyan/30 transition-all"
+   427→                    placeholder="Henock Aduma Omokoko"
+   428→                  />
+   429→                  {errors.fullName && <p className="fluid-text-xs text-destructive flex items-center gap-1 mt-1"><AlertCircle className="w-3 h-3" />{errors.fullName}</p>}
+   430→                </div>
+   431→
+   432→                <div className="space-y-1">
+   433→                  <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step1.company')}</label>
+   434→                  <input
+   435→                    type="text"
+   436→                    value={formData.company}
+   437→                    onChange={e => updateField('company', e.target.value)}
+   438→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 transition-all"
+   439→                    placeholder="HenoBuild Corp"
+   440→                  />
+   441→                </div>
+   442→
+   443→                <div className="space-y-1">
+   444→                  <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step1.email')} *</label>
+   445→                  <input
+   446→                    type="email"
+   447→                    value={formData.email}
+   448→                    onChange={e => updateField('email', e.target.value)}
+   449→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 transition-all"
+   450→                    placeholder="contact@henobuild.com"
+   451→                  />
+   452→                  {errors.email && <p className="fluid-text-xs text-destructive flex items-center gap-1 mt-1"><AlertCircle className="w-3 h-3" />{errors.email}</p>}
+   453→                </div>
+   454→
+   455→                <div className="space-y-1">
+   456→                  <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step1.phone')}</label>
+   457→                  <input
+   458→                    type="tel"
+   459→                    value={formData.phone}
+   460→                    onChange={e => updateField('phone', e.target.value)}
+   461→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 transition-all"
+   462→                    placeholder={t(lang, 'bp.step1.phonePlaceholder')}
+   463→                  />
+   464→                  {errors.phone && <p className="fluid-text-xs text-destructive flex items-center gap-1 mt-1"><AlertCircle className="w-3 h-3" />{errors.phone}</p>}
+   465→                </div>
+   466→              </motion.div>
+   467→            )}
+   468→
+   469→            {step === 2 && (
+   470→              <motion.div key="s2" initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -20, opacity: 0 }} className="space-y-4">
+   471→                <h3 className="fluid-text-lg font-semibold text-neon-cyan">{t(lang, 'bp.step2')}</h3>
+   472→                {errors.specs && <p className="fluid-text-xs text-destructive flex items-center gap-1"><AlertCircle className="w-3 h-3" />{errors.specs}</p>}
+   473→                
+   474→                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+   475→                  {specOptions.map(opt => {
+   476→                    const isSelected = formData.specs.includes(opt.value);
+   477→                    return (
+   478→                      <button
+   479→                        key={opt.value}
+   480→                        onClick={() => toggleSpec(opt.value)}
+   481→                        className={`p-4 rounded-xl text-left transition-all duration-300 ${
+   482→                          isSelected
+   483→                            ? 'glass border-glow-cyan glow-cyan'
+   484→                            : 'glass border border-border hover:border-neon-cyan/30'
+   485→                        }`}
+   486→                      >
+   487→                        <div className="flex items-center gap-3">
+   488→                          <div className={`w-5 h-5 rounded-md border-2 flex items-center justify-center transition-all ${
+   489→                            isSelected ? 'border-neon-cyan bg-neon-cyan/20' : 'border-border'
+   490→                          }`}>
+   491→                            {isSelected && <Check className="w-3 h-3 text-neon-cyan" />}
+   492→                          </div>
+   493→                          <span className={`fluid-text-sm font-medium ${isSelected ? 'text-neon-cyan' : 'text-foreground'}`}>
+   494→                            {t(lang, opt.key)}
+   495→                          </span>
+   496→                        </div>
+   497→                      </button>
+   498→                    );
+   499→                  })}
+   500→                </div>
+   501→              </motion.div>
+   502→            )}
+   503→
+   504→            {step === 3 && (
+   505→              <motion.div key="s3" initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -20, opacity: 0 }} className="space-y-4">
+   506→                <h3 className="fluid-text-lg font-semibold text-neon-cyan">{t(lang, 'bp.step3')}</h3>
+   507→                
+   508→                <div className="space-y-1">
+   509→                  <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step3.projectTitle')} *</label>
+   510→                  <input
+   511→                    type="text"
+   512→                    value={formData.projectTitle}
+   513→                    onChange={e => updateField('projectTitle', e.target.value)}
+   514→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 transition-all"
+   515→                    placeholder="Smart Automation Grid for Kinshasa"
+   516→                  />
+   517→                  {errors.projectTitle && <p className="fluid-text-xs text-destructive flex items-center gap-1 mt-1"><AlertCircle className="w-3 h-3" />{errors.projectTitle}</p>}
+   518→                </div>
+   519→
+   520→                <div className="space-y-1">
+   521→                  <div className="flex justify-between items-center">
+   522→                    <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step3.scope')} *</label>
+   523→                    <span className="fluid-text-xs text-muted-foreground">{formData.scope.length} {t(lang, 'bp.step3.words')}</span>
+   524→                  </div>
+   525→                  <textarea
+   526→                    value={formData.scope}
+   527→                    onChange={e => updateField('scope', e.target.value)}
+   528→                    rows={6}
+   529→                    className="w-full bg-secondary/50 border border-border rounded-xl px-4 py-2.5 fluid-text-sm text-foreground placeholder:text-muted-foreground/50 transition-all resize-none"
+   530→                    placeholder={t(lang, 'bp.step3.scopePlaceholder')}
+   531→                  />
+   532→                  {errors.scope && <p className="fluid-text-xs text-destructive flex items-center gap-1 mt-1"><AlertCircle className="w-3 h-3" />{errors.scope}</p>}
+   533→                </div>
+   534→
+   535→                {/* Keywords */}
+   536→                {keywords.length > 0 && (
+   537→                  <div>
+   538→                    <p className="fluid-text-xs font-mono text-muted-foreground flex items-center gap-1 mb-2">
+   539→                      <Tag className="w-3 h-3" /> {t(lang, 'bp.keyword.tags')}
+   540→                    </p>
+   541→                    <div className="flex flex-wrap gap-2">
+   542→                      {keywords.map(kw => (
+   543→                        <span key={kw} className="glass rounded-lg px-2 py-1 fluid-text-xs text-neon-violet border-glow-violet">
+   544→                          {kw}
+   545→                        </span>
+   546→                      ))}
+   547→                    </div>
+   548→                  </div>
+   549→                )}
+   550→              </motion.div>
+   551→            )}
+   552→
+   553→            {step === 4 && (
+   554→              <motion.div key="s4" initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -20, opacity: 0 }} className="space-y-6">
+   555→                <h3 className="fluid-text-lg font-semibold text-neon-cyan">{t(lang, 'bp.step4')}</h3>
+   556→                
+   557→                {/* Budget slider */}
+   558→                <div className="space-y-2">
+   559→                  <div className="flex justify-between">
+   560→                    <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step4.budget')}</label>
+   561→                    <span className="fluid-text-xs text-neon-cyan font-semibold">{budgetLevel}</span>
+   562→                  </div>
+   563→                  <input
+   564→                    type="range"
+   565→                    min={1}
+   566→                    max={4}
+   567→                    value={formData.budget}
+   568→                    onChange={e => updateField('budget', parseInt(e.target.value))}
+   569→                    className="w-full accent-neon-cyan h-2 rounded-full bg-secondary appearance-none cursor-pointer"
+   570→                    style={{ accentColor: '#00f5ff' }}
+   571→                  />
+   572→                  <div className="flex justify-between">
+   573→                    {budgetLabels[lang].map((label, i) => (
+   574→                      <span key={i} className={`fluid-text-xs ${formData.budget === i + 1 ? 'text-neon-cyan' : 'text-muted-foreground'}`}>
+   575→                        {label}
+   576→                      </span>
+   577→                    ))}
+   578→                  </div>
+   579→                </div>
+   580→
+   581→                {/* Timeline slider */}
+   582→                <div className="space-y-2">
+   583→                  <div className="flex justify-between">
+   584→                    <label className="fluid-text-xs font-mono text-muted-foreground">{t(lang, 'bp.step4.timeline')}</label>
+   585→                    <span className="fluid-text-xs text-neon-emerald font-semibold">{formData.timeline} {t(lang, 'bp.step4.months')}</span>
+   586→                  </div>
+   587→                  <input
+   588→                    type="range"
+   589→                    min={1}
+   590→                    max={24}
+   591→                    value={formData.timeline}
+   592→                    onChange={e => updateField('timeline', parseInt(e.target.value))}
+   593→                    className="w-full accent-neon-emerald h-2 rounded-full bg-secondary appearance-none cursor-pointer"
+   594→                    style={{ accentColor: '#10b981' }}
+   595→                  />
+   596→                  <div className="flex justify-between">
+   597→                    <span className="fluid-text-xs text-muted-foreground">1 {t(lang, 'bp.step4.months')}</span>
+   598→                    <span className="fluid-text-xs text-muted-foreground">24 {t(lang, 'bp.step4.months')}</span>
+   599→                  </div>
+   600→                </div>
+   601→              </motion.div>
+   602→            )}
+   603→          </AnimatePresence>
+   604→
+   605→          {/* Navigation buttons */}
+   606→          <div className="flex justify-between mt-6 pt-4 border-t border-border">
+   607→            {step > 1 ? (
+   608→              <button
+   609→                onClick={prevStep}
+   610→                className="flex items-center gap-1 px-4 py-2 rounded-xl glass hover:bg-white/5 transition-colors fluid-text-sm"
+   611→              >
+   612→                <ChevronLeft className="w-4 h-4" />
+   613→                {t(lang, 'bp.prev')}
+   614→              </button>
+   615→            ) : <div />}
+   616→            
+   617→            {step < 4 ? (
+   618→              <button
+   619→                onClick={nextStep}
+   620→                className="flex items-center gap-1 px-6 py-2 rounded-xl gradient-cyan-violet text-background font-semibold fluid-text-sm hover:opacity-90 transition-opacity"
+   621→              >
+   622→                {t(lang, 'bp.next')}
+   623→                <ChevronRight className="w-4 h-4" />
+   624→              </button>
+   625→            ) : (
+   626→              <button
+   627→                onClick={() => setShowSubmitModal(true)}
+   628→                className="flex items-center gap-1 px-6 py-2 rounded-xl gradient-cyan-violet text-background font-semibold fluid-text-sm hover:opacity-90 transition-opacity"
+   629→              >
+   630→                {t(lang, 'bp.submit')}
+   631→                <Send className="w-4 h-4" />
+   632→              </button>
+   633→            )}
+   634→          </div>
+   635→        </motion.div>
+   636→
+   637→        {/* Right: Live Blueprint Preview */}
+   638→        <motion.div
+   639→          initial={{ x: 20, opacity: 0 }}
+   640→          animate={{ x: 0, opacity: 1 }}
+   641→          transition={{ delay: 0.2 }}
+   642→          className="glass rounded-2xl p-5 sm:p-6 border-glow-violet"
+   643→        >
+   644→          <h3 className="fluid-text-sm font-mono text-neon-violet mb-4 glow-violet-text tracking-wider">
+   645→            {t(lang, 'bp.preview.title')}
+   646→          </h3>
+   647→
+   648→          <div className="space-y-4 font-mono fluid-text-xs">
+   649→            {/* Serial */}
+   650→            <div className="glass rounded-lg p-3 border-glow-cyan">
+   651→              <span className="text-muted-foreground">{t(lang, 'bp.preview.serial')}:</span>{' '}
+   652→              <span className="text-neon-cyan">{serialNumber}</span>
+   653→            </div>
+   654→
+   655→            {/* Client info */}
+   656→            <div className="glass rounded-lg p-3">
+   657→              <div className="text-neon-emerald mb-2 font-semibold">{t(lang, 'bp.preview.client')}</div>
+   658→              <div className="space-y-1 text-muted-foreground">
+   659→                <div>{formData.fullName || '—'}</div>
+   660→                <div>{formData.company || '—'}</div>
+   661→                <div>{formData.email || '—'}</div>
+   662→                <div>{formData.phone || '—'}</div>
+   663→              </div>
+   664→            </div>
+   665→
+   666→            {/* Specs */}
+   667→            <div className="glass rounded-lg p-3">
+   668→              <div className="text-neon-emerald mb-2 font-semibold">{t(lang, 'bp.preview.specs')}</div>
+   669→              <div className="flex flex-wrap gap-1.5">
+   670→                {formData.specs.length > 0 ? formData.specs.map(s => {
+   671→                  const opt = specOptions.find(o => o.value === s);
+   672→                  return (
+   673→                    <span key={s} className="px-2 py-0.5 rounded bg-neon-cyan/10 text-neon-cyan border border-neon-cyan/20">
+   674→                      {opt ? t(lang, opt.key) : s}
+   675→                    </span>
+   676→                  );
+   677→                }) : <span className="text-muted-foreground">—</span>}
+   678→              </div>
+   679→            </div>
+   680→
+   681→            {/* Project */}
+   682→            <div className="glass rounded-lg p-3">
+   683→              <div className="text-neon-emerald mb-2 font-semibold">{t(lang, 'bp.preview.project')}</div>
+   684→              <div className="text-neon-cyan mb-1">{formData.projectTitle || '—'}</div>
+   685→              <div className="text-muted-foreground whitespace-pre-wrap max-h-32 overflow-y-auto">{formData.scope || '—'}</div>
+   686→            </div>
+   687→
+   688→            {/* Constraints */}
+   689→            <div className="glass rounded-lg p-3">
+   690→              <div className="text-neon-emerald mb-2 font-semibold">{t(lang, 'bp.preview.constraints')}</div>
+   691→              <div className="flex gap-4">
+   692→                <div>
+   693→                  <span className="text-muted-foreground">{t(lang, 'bp.step4.budget')}:</span>{' '}
+   694→                  <span className="text-neon-cyan">{budgetLevel}</span>
+   695→                </div>
+   696→                <div>
+   697→                  <span className="text-muted-foreground">{t(lang, 'bp.step4.timeline')}:</span>{' '}
+   698→                  <span className="text-neon-emerald">{formData.timeline} {t(lang, 'bp.step4.months')}</span>
+   699→                </div>
+   700→              </div>
+   701→            </div>
+   702→          </div>
+   703→
+   704→          {/* Export Buttons */}
+   705→          <div className="mt-6 space-y-3">
+   706→            <button
+   707→              onClick={exportPDF}
+   708→              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl glass border-glow-cyan hover:bg-neon-cyan/10 transition-all fluid-text-sm font-semibold text-neon-cyan"
+   709→            >
+   710→              <FileDown className="w-4 h-4" />
+   711→              {t(lang, 'bp.export.pdf')}
+   712→            </button>
+   713→            <button
+   714→              onClick={exportWord}
+   715→              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl glass border-glow-violet hover:bg-neon-violet/10 transition-all fluid-text-sm font-semibold text-neon-violet"
+   716→            >
+   717→              <FileText className="w-4 h-4" />
+   718→              {t(lang, 'bp.export.word')}
+   719→            </button>
+   720→          </div>
+   721→        </motion.div>
+   722→      </div>
+   723→
+   724→      {/* Submit Modal */}
+   725→      <AnimatePresence>
+   726→        {showSubmitModal && (
+   727→          <>
+   728→            <motion.div
+   729→              initial={{ opacity: 0 }}
+   730→              animate={{ opacity: 1 }}
+   731→              exit={{ opacity: 0 }}
+   732→              onClick={() => setShowSubmitModal(false)}
+   733→              className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40"
+   734→            />
+   735→            <motion.div
+   736→              initial={{ scale: 0.9, opacity: 0 }}
+   737→              animate={{ scale: 1, opacity: 1 }}
+   738→              exit={{ scale: 0.9, opacity: 0 }}
+   739→              className="fixed inset-0 flex items-center justify-center z-50 p-4"
+   740→            >
+   741→              <div className="glass-strong rounded-2xl p-6 sm:p-8 max-w-md w-full border-glow-cyan">
+   742→                <h3 className="fluid-text-xl font-bold text-neon-cyan mb-2">
+   743→                  {t(lang, 'bp.submit.title')}
+   744→                </h3>
+   745→                <p className="fluid-text-sm text-muted-foreground mb-6">
+   746→                  {t(lang, 'bp.subtitle')}
+   747→                </p>
+   748→
+   749→                <div className="space-y-3">
+   750→                  {/* WhatsApp */}
+   751→                  <button
+   752→                    onClick={openWhatsApp}
+   753→                    className="w-full flex items-center gap-4 p-4 rounded-xl glass border-glow-emerald hover:bg-emerald-500/10 transition-all group"
+   754→                  >
+   755→                    <div className="p-3 rounded-xl bg-emerald-500/20">
+   756→                      <MessageCircle className="w-6 h-6 text-neon-emerald" />
+   757→                    </div>
+   758→                    <div className="text-left flex-1">
+   759→                      <div className="fluid-text-base font-semibold text-neon-emerald">
+   760→                        {t(lang, 'bp.submit.whatsapp')}
+   761→                      </div>
+   762→                      <div className="fluid-text-xs text-muted-foreground">
+   763→                        {t(lang, 'bp.submit.whatsappDesc')}
+   764→                      </div>
+   765→                    </div>
+   766→                    <ChevronRight className="w-4 h-4 text-neon-emerald group-hover:translate-x-1 transition-transform" />
+   767→                  </button>
+   768→
+   769→                  {/* Email */}
+   770→                  <button
+   771→                    onClick={openEmail}
+   772→                    className="w-full flex items-center gap-4 p-4 rounded-xl glass border-glow-violet hover:bg-violet-500/10 transition-all group"
+   773→                  >
+   774→                    <div className="p-3 rounded-xl bg-violet-500/20">
+   775→                      <Mail className="w-6 h-6 text-neon-violet" />
+   776→                    </div>
+   777→                    <div className="text-left flex-1">
+   778→                      <div className="fluid-text-base font-semibold text-neon-violet">
+   779→                        {t(lang, 'bp.submit.email')}
+   780→                      </div>
+   781→                      <div className="fluid-text-xs text-muted-foreground">
+   782→                        {t(lang, 'bp.submit.emailDesc')}
+   783→                      </div>
+   784→                    </div>
+   785→                    <ChevronRight className="w-4 h-4 text-neon-violet group-hover:translate-x-1 transition-transform" />
+   786→                  </button>
+   787→                </div>
+   788→
+   789→                <button
+   790→                  onClick={() => setShowSubmitModal(false)}
+   791→                  className="mt-4 w-full py-2 rounded-xl glass hover:bg-white/5 transition-colors fluid-text-sm text-muted-foreground"
+   792→                >
+   793→                  Cancel
+   794→                </button>
+   795→              </div>
+   796→            </motion.div>
+   797→          </>
+   798→        )}
+   799→      </AnimatePresence>
+   800→    </div>
+   801→  );
+   802→}
+   803→

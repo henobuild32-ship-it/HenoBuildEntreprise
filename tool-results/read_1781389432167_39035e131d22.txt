@@ -1,0 +1,665 @@
+     1→export type Language = 'en' | 'fr' | 'ln' | 'sw';
+     2→
+     3→export const languageNames: Record<Language, string> = {
+     4→  en: 'English',
+     5→  fr: 'Français',
+     6→  ln: 'Lingála',
+     7→  sw: 'Kiswahili',
+     8→};
+     9→
+    10→export const languageFlags: Record<Language, string> = {
+    11→  en: '🇬🇧',
+    12→  fr: '🇫🇷',
+    13→  ln: '🇨🇩',
+    14→  sw: '🇰🇪',
+    15→};
+    16→
+    17→type TranslationKeys = {
+    18→  // Navigation
+    19→  'nav.home': string;
+    20→  'nav.ecosystem': string;
+    21→  'nav.biography': string;
+    22→  'nav.blueprint': string;
+    23→  'nav.contact': string;
+    24→  
+    25→  // Hero Tab
+    26→  'hero.headline': string;
+    27→  'hero.subheadline': string;
+    28→  'hero.cta.builder': string;
+    29→  'hero.cta.explore': string;
+    30→  'hero.skill.1': string;
+    31→  'hero.skill.2': string;
+    32→  'hero.skill.3': string;
+    33→  'hero.skill.4': string;
+    34→  'hero.founder': string;
+    35→  
+    36→  // Ecosystem Tab
+    37→  'eco.title': string;
+    38→  'eco.subtitle': string;
+    39→  'eco.vservices.title': string;
+    40→  'eco.vservices.desc': string;
+    41→  'eco.vservices.stat1': string;
+    42→  'eco.vservices.stat2': string;
+    43→  'eco.vservices.stack': string;
+    44→  'eco.ecordc.title': string;
+    45→  'eco.ecordc.desc': string;
+    46→  'eco.ecordc.stat1': string;
+    47→  'eco.ecordc.stat2': string;
+    48→  'eco.ecordc.stack': string;
+    49→  'eco.mychurch.title': string;
+    50→  'eco.mychurch.desc': string;
+    51→  'eco.mychurch.stat1': string;
+    52→  'eco.mychurch.stat2': string;
+    53→  'eco.mychurch.stack': string;
+    54→  'eco.henockia.title': string;
+    55→  'eco.henockia.desc': string;
+    56→  'eco.henockia.stat1': string;
+    57→  'eco.henockia.stat2': string;
+    58→  'eco.henockia.stack': string;
+    59→  'eco.viewDetails': string;
+    60→  'eco.closeDetails': string;
+    61→  'eco.architecture': string;
+    62→  'eco.techStack': string;
+    63→  'eco.analytics': string;
+    64→  
+    65→  // Biography Tab
+    66→  'bio.title': string;
+    67→  'bio.subtitle': string;
+    68→  'bio.description': string;
+    69→  'bio.timeline.founded': string;
+    70→  'bio.timeline.founded.desc': string;
+    71→  'bio.timeline.expansion': string;
+    72→  'bio.timeline.expansion.desc': string;
+    73→  'bio.timeline.ai': string;
+    74→  'bio.timeline.ai.desc': string;
+    75→  'bio.timeline.hardware': string;
+    76→  'bio.timeline.hardware.desc': string;
+    77→  'bio.timeline.vision': string;
+    78→  'bio.timeline.vision.desc': string;
+    79→  'bio.roles': string;
+    80→  'bio.role1': string;
+    81→  'bio.role2': string;
+    82→  'bio.role3': string;
+    83→  
+    84→  // Blueprint Tab
+    85→  'bp.title': string;
+    86→  'bp.subtitle': string;
+    87→  'bp.step1': string;
+    88→  'bp.step1.fullName': string;
+    89→  'bp.step1.company': string;
+    90→  'bp.step1.email': string;
+    91→  'bp.step1.phone': string;
+    92→  'bp.step1.phonePlaceholder': string;
+    93→  'bp.step2': string;
+    94→  'bp.step2.automation': string;
+    95→  'bp.step2.mobile': string;
+    96→  'bp.step2.desktop': string;
+    97→  'bp.step2.web': string;
+    98→  'bp.step2.hardware': string;
+    99→  'bp.step3': string;
+   100→  'bp.step3.projectTitle': string;
+   101→  'bp.step3.scope': string;
+   102→  'bp.step3.scopePlaceholder': string;
+   103→  'bp.step3.words': string;
+   104→  'bp.step4': string;
+   105→  'bp.step4.budget': string;
+   106→  'bp.step4.timeline': string;
+   107→  'bp.step4.months': string;
+   108→  'bp.next': string;
+   109→  'bp.prev': string;
+   110→  'bp.preview.title': string;
+   111→  'bp.preview.serial': string;
+   112→  'bp.preview.client': string;
+   113→  'bp.preview.specs': string;
+   114→  'bp.preview.project': string;
+   115→  'bp.preview.constraints': string;
+   116→  'bp.export.pdf': string;
+   117→  'bp.export.word': string;
+   118→  'bp.submit': string;
+   119→  'bp.submit.title': string;
+   120→  'bp.submit.whatsapp': string;
+   121→  'bp.submit.email': string;
+   122→  'bp.submit.whatsappDesc': string;
+   123→  'bp.submit.emailDesc': string;
+   124→  'bp.validation.required': string;
+   125→  'bp.validation.email': string;
+   126→  'bp.validation.phone': string;
+   127→  'bp.validation.minChars': string;
+   128→  'bp.keyword.tags': string;
+   129→  
+   130→  // Contact Tab
+   131→  'contact.title': string;
+   132→  'contact.subtitle': string;
+   133→  'contact.phone': string;
+   134→  'contact.email': string;
+   135→  'contact.form.name': string;
+   136→  'contact.form.email': string;
+   137→  'contact.form.subject': string;
+   138→  'contact.form.message': string;
+   139→  'contact.form.send': string;
+   140→  'contact.form.sending': string;
+   141→  'contact.form.sent': string;
+   142→  'contact.form.success': string;
+   143→  
+   144→  // Footer
+   145→  'footer.rights': string;
+   146→  'footer.founder': string;
+   147→  'footer.tagline': string;
+   148→};
+   149→
+   150→const translations: Record<Language, TranslationKeys> = {
+   151→  en: {
+   152→    'nav.home': 'Neural Hub',
+   153→    'nav.ecosystem': 'Tech Ecosystem',
+   154→    'nav.biography': 'The Architect',
+   155→    'nav.blueprint': 'Blueprint Portal',
+   156→    'nav.contact': 'Contact Command',
+   157→    
+   158→    'hero.headline': 'HenoBuild: Orchestrating the Next Era of Automation and Hardware Engineering.',
+   159→    'hero.subheadline': 'Born from the singular vision of Henock Aduma Omokoko — where software intelligence meets physical machinery to forge sovereign technological ecosystems.',
+   160→    'hero.cta.builder': 'Launch Project Builder',
+   161→    'hero.cta.explore': 'Explore Ecosystem',
+   162→    'hero.skill.1': 'Industrial Automation',
+   163→    'hero.skill.2': 'Mobile Ecosystems',
+   164→    'hero.skill.3': 'Desktop Architectures',
+   165→    'hero.skill.4': 'Hardware Manufacturing',
+   166→    'hero.founder': 'Founded by Henock Aduma Omokoko',
+   167→    
+   168→    'eco.title': 'The DRC Tech Ecosystem',
+   169→    'eco.subtitle': 'A constellation of sovereign digital platforms engineered for the Democratic Republic of Congo.',
+   170→    'eco.vservices.title': 'VservicesRDC',
+   171→    'eco.vservices.desc': 'A hyper-scalable digital services and marketplace ecosystem engineered for the DRC. Connecting millions to essential services through intelligent digital infrastructure.',
+   172→    'eco.vservices.stat1': '10M+ Target Users',
+   173→    'eco.vservices.stat2': '99.9% Uptime SLA',
+   174→    'eco.vservices.stack': 'React Native, Node.js, PostgreSQL, Kubernetes, AWS',
+   175→    'eco.ecordc.title': 'EcoRDC',
+   176→    'eco.ecordc.desc': 'Eco-technological innovations, green energy grids, and smart sustainable solutions. Powering the green industrial revolution across Central Africa.',
+   177→    'eco.ecordc.stat1': '50MW Green Grid',
+   178→    'eco.ecordc.stat2': '40% Carbon Reduction',
+   179→    'eco.ecordc.stack': 'IoT, TensorFlow, Solar Tech, Edge Computing, MQTT',
+   180→    'eco.mychurch.title': 'MyChurch',
+   181→    'eco.mychurch.desc': 'Advanced cloud-based church administration, community metrics, and mobile engagement platform. Transforming spiritual communities through technology.',
+   182→    'eco.mychurch.stat1': '500+ Churches',
+   183→    'eco.mychurch.stat2': '200K+ Members',
+   184→    'eco.mychurch.stack': 'Flutter, Firebase, GraphQL, Cloud Functions, BigQuery',
+   185→    'eco.henockia.title': 'HENOCK IA',
+   186→    'eco.henockia.desc': 'Next-generation proprietary Artificial Intelligence and custom LLM automation agent. A sovereign AI built for African contexts and beyond.',
+   187→    'eco.henockia.stat1': '175B Parameters',
+   188→    'eco.henockia.stat2': '0.3s Response Time',
+   189→    'eco.henockia.stack': 'PyTorch, Transformer Architecture, CUDA, Rust, WASM',
+   190→    'eco.viewDetails': 'View Deep Analytics',
+   191→    'eco.closeDetails': 'Close Panel',
+   192→    'eco.architecture': 'System Architecture',
+   193→    'eco.techStack': 'Technology Stack',
+   194→    'eco.analytics': 'Performance Analytics',
+   195→    
+   196→    'bio.title': 'The Mind Behind the Machinery',
+   197→    'bio.subtitle': 'Henock Aduma Omokoko',
+   198→    'bio.description': 'Henock Aduma Omokoko is the Founder, CEO, and Sovereign Architect behind HenoBuild. Refusing the boundaries between software and physical hardware, Henock conceptualizes, programs, and physically builds end-to-end automation systems. His mission is to turn the Democratic Republic of Congo into a sovereign technological powerhouse by coding intelligent software and constructing heavy-duty autonomous hardware.',
+   199→    'bio.timeline.founded': '2020 — HenoBuild Founded',
+   200→    'bio.timeline.founded.desc': 'Henock launches HenoBuild as a solo venture, merging software engineering with hardware design to build integrated automation systems from the ground up.',
+   201→    'bio.timeline.expansion': '2021 — Ecosystem Expansion',
+   202→    'bio.timeline.expansion.desc': 'VservicesRDC and MyChurch are born — digital platforms serving millions across the DRC, establishing HenoBuild as a force in African tech.',
+   203→    'bio.timeline.ai': '2022 — AI Sovereignty',
+   204→    'bio.timeline.ai.desc': 'HENOCK IA project initiated — a proprietary AI system designed to operate autonomously, reducing dependency on foreign AI infrastructure.',
+   205→    'bio.timeline.hardware': '2023 — Hardware Division',
+   206→    'bio.timeline.hardware.desc': 'HenoBuild enters physical hardware manufacturing. Custom circuit boards, industrial controllers, and automation grids designed and built in-house.',
+   207→    'bio.timeline.vision': '2024 — Continental Vision',
+   208→    'bio.timeline.vision.desc': 'EcoRDC launches green energy initiatives. HenoBuild expands its vision to transform the entire African continent through sovereign technology.',
+   209→    'bio.roles': 'Core Roles',
+   210→    'bio.role1': 'Founder & CEO',
+   211→    'bio.role2': 'Lead Software Architect',
+   212→    'bio.role3': 'Hardware Engineering Lead',
+   213→    
+   214→    'bp.title': 'Interactive Project Blueprint Portal',
+   215→    'bp.subtitle': 'Design and export your custom system architecture specification.',
+   216→    'bp.step1': 'Client Metadata',
+   217→    'bp.step1.fullName': 'Full Name',
+   218→    'bp.step1.company': 'Company / Organization',
+   219→    'bp.step1.email': 'Email Address',
+   220→    'bp.step1.phone': 'Phone Number',
+   221→    'bp.step1.phonePlaceholder': '+243 9XX XXX XXX',
+   222→    'bp.step2': 'System Specifications',
+   223→    'bp.step2.automation': 'Automation Grid',
+   224→    'bp.step2.mobile': 'Mobile App',
+   225→    'bp.step2.desktop': 'Desktop Client',
+   226→    'bp.step2.web': 'Enterprise Web',
+   227→    'bp.step2.hardware': 'Hardware Prototype',
+   228→    'bp.step3': 'Project Scope',
+   229→    'bp.step3.projectTitle': 'Project Title',
+   230→    'bp.step3.scope': 'Deep Scope Description',
+   231→    'bp.step3.scopePlaceholder': 'Describe your project vision, technical requirements, and expected outcomes in detail...',
+   232→    'bp.step3.words': 'words',
+   233→    'bp.step4': 'Constraints & Budget',
+   234→    'bp.step4.budget': 'Budget Tier',
+   235→    'bp.step4.timeline': 'Timeline Matrix',
+   236→    'bp.step4.months': 'months',
+   237→    'bp.next': 'Next Step',
+   238→    'bp.prev': 'Previous',
+   239→    'bp.preview.title': 'SYSTEM ARCHITECTURE SPECIFICATION SHEET',
+   240→    'bp.preview.serial': 'Serial Number',
+   241→    'bp.preview.client': 'Client Information',
+   242→    'bp.preview.specs': 'System Specifications',
+   243→    'bp.preview.project': 'Project Definition',
+   244→    'bp.preview.constraints': 'Project Constraints',
+   245→    'bp.export.pdf': 'Download Blueprint PDF',
+   246→    'bp.export.word': 'Download Blueprint Word',
+   247→    'bp.submit': 'Submit Project',
+   248→    'bp.submit.title': 'Choose Your Routing Pipeline',
+   249→    'bp.submit.whatsapp': 'Route via WhatsApp',
+   250→    'bp.submit.email': 'Route via Email',
+   251→    'bp.submit.whatsappDesc': 'Send your blueprint directly to Henock via WhatsApp for immediate review.',
+   252→    'bp.submit.emailDesc': 'Open your email client with a pre-structured message. Attach your downloaded blueprint file.',
+   253→    'bp.validation.required': 'This field is required',
+   254→    'bp.validation.email': 'Please enter a valid email',
+   255→    'bp.validation.phone': 'Please enter a valid phone number (+243 format)',
+   256→    'bp.validation.minChars': 'Minimum 10 characters required',
+   257→    'bp.keyword.tags': 'Detected Keywords',
+   258→    
+   259→    'contact.title': 'Quantum Contact Command',
+   260→    'contact.subtitle': 'Establish a secure communication channel with HenoBuild headquarters.',
+   261→    'contact.phone': 'Direct Line',
+   262→    'contact.email': 'Secure Email',
+   263→    'contact.form.name': 'Your Name',
+   264→    'contact.form.email': 'Your Email',
+   265→    'contact.form.subject': 'Subject',
+   266→    'contact.form.message': 'Message',
+   267→    'contact.form.send': 'Transmit Message',
+   268→    'contact.form.sending': 'Transmitting...',
+   269→    'contact.form.sent': 'Transmitted!',
+   270→    'contact.form.success': 'Your message has been securely transmitted to HenoBuild.',
+   271→    
+   272→    'footer.rights': 'All rights reserved.',
+   273→    'footer.founder': 'Founded by Henock Aduma Omokoko',
+   274→    'footer.tagline': 'Sovereign Technology. African Excellence.',
+   275→  },
+   276→  
+   277→  fr: {
+   278→    'nav.home': 'Hub Neural',
+   279→    'nav.ecosystem': 'Écosystème Tech',
+   280→    'nav.biography': "L'Architecte",
+   281→    'nav.blueprint': 'Portail Blueprint',
+   282→    'nav.contact': 'Contact Quantique',
+   283→    
+   284→    'hero.headline': "HenoBuild : Orchestration de la Nouvelle Ère de l'Automatisation et de l'Ingénierie Matérielle.",
+   285→    'hero.subheadline': "Né de la vision singulière de Henock Aduma Omokoko — où l'intelligence logicielle rencontre la machinerie physique pour forger des écosystèmes technologiques souverains.",
+   286→    'hero.cta.builder': 'Lancer le Constructeur',
+   287→    'hero.cta.explore': "Explorer l'Écosystème",
+   288→    'hero.skill.1': 'Automatisation Industrielle',
+   289→    'hero.skill.2': 'Écosystèmes Mobiles',
+   290→    'hero.skill.3': 'Architectures Desktop',
+   291→    'hero.skill.4': 'Fabrication Matérielle',
+   292→    'hero.founder': 'Fondé par Henock Aduma Omokoko',
+   293→    
+   294→    'eco.title': "L'Écosystème Tech RDC",
+   295→    'eco.subtitle': 'Une constellation de plateformes numériques souveraines conçues pour la République Démocratique du Congo.',
+   296→    'eco.vservices.title': 'VservicesRDC',
+   297→    'eco.vservices.desc': "Un écosystème de services numériques et de marketplace hyper-scalable conçu pour la RDC. Connectant des millions de personnes aux services essentiels grâce à une infrastructure numérique intelligente.",
+   298→    'eco.vservices.stat1': '10M+ Utilisateurs Cibles',
+   299→    'eco.vservices.stat2': '99.9% SLA Disponibilité',
+   300→    'eco.vservices.stack': 'React Native, Node.js, PostgreSQL, Kubernetes, AWS',
+   301→    'eco.ecordc.title': 'EcoRDC',
+   302→    'eco.ecordc.desc': "Innovations éco-technologiques, réseaux d'énergie verte et solutions durables intelligentes. Alimentant la révolution industrielle verte en Afrique Centrale.",
+   303→    'eco.ecordc.stat1': '50MW Réseau Vert',
+   304→    'eco.ecordc.stat2': '40% Réduction Carbone',
+   305→    'eco.ecordc.stack': 'IoT, TensorFlow, Tech Solaire, Edge Computing, MQTT',
+   306→    'eco.mychurch.title': 'MyChurch',
+   307→    'eco.mychurch.desc': "Administration ecclésiale basée sur le cloud, métriques communautaires et plateforme d'engagement mobile avancée. Transformant les communautés spirituelles par la technologie.",
+   308→    'eco.mychurch.stat1': '500+ Églises',
+   309→    'eco.mychurch.stat2': '200K+ Membres',
+   310→    'eco.mychurch.stack': 'Flutter, Firebase, GraphQL, Cloud Functions, BigQuery',
+   311→    'eco.henockia.title': 'HENOCK IA',
+   312→    'eco.henockia.desc': "Intelligence Artificielle propriétaire de nouvelle génération et agent d'automatisation LLM personnalisé. Une IA souveraine conçue pour les contextes africains et au-delà.",
+   313→    'eco.henockia.stat1': '175B Paramètres',
+   314→    'eco.henockia.stat2': '0.3s Temps de Réponse',
+   315→    'eco.henockia.stack': 'PyTorch, Architecture Transformer, CUDA, Rust, WASM',
+   316→    'eco.viewDetails': 'Voir les Analyses',
+   317→    'eco.closeDetails': 'Fermer le Panneau',
+   318→    'eco.architecture': 'Architecture Système',
+   319→    'eco.techStack': 'Stack Technologique',
+   320→    'eco.analytics': 'Analytique de Performance',
+   321→    
+   322→    'bio.title': "L'Esprit Derrière la Machinerie",
+   323→    'bio.subtitle': 'Henock Aduma Omokoko',
+   324→    'bio.description': "Henock Aduma Omokoko est le Fondateur, PDG et Architecte Souverain derrière HenoBuild. Refusant les frontières entre logiciel et matériel physique, Henock conçoit, programme et construit physiquement des systèmes d'automatisation de bout en bout. Sa mission est de transformer la République Démocratique du Congo en une puissance technologique souveraine en codant des logiciels intelligents et en construisant du matériel autonome robuste.",
+   325→    'bio.timeline.founded': '2020 — HenoBuild Fondé',
+   326→    'bio.timeline.founded.desc': "Henock lance HenoBuild comme entreprise solo, fusionnant l'ingénierie logicielle avec la conception matérielle pour construire des systèmes d'automatisation intégrés.",
+   327→    'bio.timeline.expansion': '2021 — Expansion de l\'Écosystème',
+   328→    'bio.timeline.expansion.desc': "VservicesRDC et MyChurch naissent — des plateformes numériques servant des millions à travers la RDC, établissant HenoBuild comme une force de la tech africaine.",
+   329→    'bio.timeline.ai': '2022 — Souveraineté IA',
+   330→    'bio.timeline.ai.desc': "Projet HENOCK IA initié — un système IA propriétaire conçu pour fonctionner de manière autonome, réduisant la dépendance aux infrastructures IA étrangères.",
+   331→    'bio.timeline.hardware': '2023 — Division Matérielle',
+   332→    'bio.timeline.hardware.desc': "HenoBuild entre dans la fabrication matérielle physique. Cartes de circuit personnalisées, contrôleurs industriels et grilles d'automatisation conçus et construits en interne.",
+   333→    'bio.timeline.vision': '2024 — Vision Continentale',
+   334→    'bio.timeline.vision.desc': "EcoRDC lance des initiatives d'énergie verte. HenoBuild étend sa vision pour transformer tout le continent africain par la technologie souveraine.",
+   335→    'bio.roles': 'Rôles Principaux',
+   336→    'bio.role1': 'Fondateur & PDG',
+   337→    'bio.role2': 'Architecte Logiciel Principal',
+   338→    'bio.role3': "Directeur Ingénierie Matérielle",
+   339→    
+   340→    'bp.title': 'Portail Blueprint Interactif',
+   341→    'bp.subtitle': 'Concevez et exportez votre spécification d\'architecture système personnalisée.',
+   342→    'bp.step1': 'Métadonnées Client',
+   343→    'bp.step1.fullName': 'Nom Complet',
+   344→    'bp.step1.company': 'Entreprise / Organisation',
+   345→    'bp.step1.email': 'Adresse Email',
+   346→    'bp.step1.phone': 'Numéro de Téléphone',
+   347→    'bp.step1.phonePlaceholder': '+243 9XX XXX XXX',
+   348→    'bp.step2': 'Spécifications Système',
+   349→    'bp.step2.automation': "Grille d'Automatisation",
+   350→    'bp.step2.mobile': 'Application Mobile',
+   351→    'bp.step2.desktop': 'Client Desktop',
+   352→    'bp.step2.web': 'Web Entreprise',
+   353→    'bp.step2.hardware': 'Prototype Matériel',
+   354→    'bp.step3': 'Portée du Projet',
+   355→    'bp.step3.projectTitle': 'Titre du Projet',
+   356→    'bp.step3.scope': 'Description Détaillée',
+   357→    'bp.step3.scopePlaceholder': 'Décrivez la vision de votre projet, les exigences techniques et les résultats attendus en détail...',
+   358→    'bp.step3.words': 'mots',
+   359→    'bp.step4': 'Contraintes & Budget',
+   360→    'bp.step4.budget': 'Niveau de Budget',
+   361→    'bp.step4.timeline': 'Matrice Temporelle',
+   362→    'bp.step4.months': 'mois',
+   363→    'bp.next': 'Étape Suivante',
+   364→    'bp.prev': 'Précédent',
+   365→    'bp.preview.title': "FEUILLE DE SPÉCIFICATION D'ARCHITECTURE SYSTÈME",
+   366→    'bp.preview.serial': 'Numéro de Série',
+   367→    'bp.preview.client': 'Informations Client',
+   368→    'bp.preview.specs': 'Spécifications Système',
+   369→    'bp.preview.project': 'Définition du Projet',
+   370→    'bp.preview.constraints': 'Contraintes du Projet',
+   371→    'bp.export.pdf': 'Télécharger Blueprint PDF',
+   372→    'bp.export.word': 'Télécharger Blueprint Word',
+   373→    'bp.submit': 'Soumettre le Projet',
+   374→    'bp.submit.title': 'Choisissez Votre Pipeline de Routage',
+   375→    'bp.submit.whatsapp': 'Routage via WhatsApp',
+   376→    'bp.submit.email': 'Routage via Email',
+   377→    'bp.submit.whatsappDesc': 'Envoyez votre blueprint directement à Henock via WhatsApp pour une révision immédiate.',
+   378→    'bp.submit.emailDesc': 'Ouvrez votre client email avec un message pré-structuré. Joignez votre fichier blueprint téléchargé.',
+   379→    'bp.validation.required': 'Ce champ est obligatoire',
+   380→    'bp.validation.email': 'Veuillez entrer un email valide',
+   381→    'bp.validation.phone': 'Veuillez entrer un numéro valide (format +243)',
+   382→    'bp.validation.minChars': 'Minimum 10 caractères requis',
+   383→    'bp.keyword.tags': 'Mots-clés Détectés',
+   384→    
+   385→    'contact.title': 'Commande de Contact Quantique',
+   386→    'contact.subtitle': 'Établissez un canal de communication sécurisé avec le siège de HenoBuild.',
+   387→    'contact.phone': 'Ligne Directe',
+   388→    'contact.email': 'Email Sécurisé',
+   389→    'contact.form.name': 'Votre Nom',
+   390→    'contact.form.email': 'Votre Email',
+   391→    'contact.form.subject': 'Sujet',
+   392→    'contact.form.message': 'Message',
+   393→    'contact.form.send': 'Transmettre le Message',
+   394→    'contact.form.sending': 'Transmission...',
+   395→    'contact.form.sent': 'Transmis !',
+   396→    'contact.form.success': 'Votre message a été transmis en toute sécurité à HenoBuild.',
+   397→    
+   398→    'footer.rights': 'Tous droits réservés.',
+   399→    'footer.founder': 'Fondé par Henock Aduma Omokoko',
+   400→    'footer.tagline': 'Technologie Souveraine. Excellence Africaine.',
+   401→  },
+   402→  
+   403→  ln: {
+   404→    'nav.home': 'Hub ya Neural',
+   405→    'nav.ecosystem': 'Ecosysteme ya Tech',
+   406→    'nav.biography': 'Mokeli',
+   407→    'nav.blueprint': 'Portail ya Blueprint',
+   408→    'nav.contact': 'Contact ya Quantique',
+   409→    
+   410→    'hero.headline': 'HenoBuild: Kolanda époque ya sika ya automatisation pe ingénierie ya matériel.',
+   411→    'hero.subheadline': 'Abotama na vision ya Henock Aduma Omokoko — wapi intelligence ya logiciel ekutani na machine physique mpo na kosala écosystèmes ya technologie souveraine.',
+   412→    'hero.cta.builder': 'Kobanda Constructeur',
+   413→    'hero.cta.explore': 'Kotala Écosystème',
+   414→    'hero.skill.1': 'Automatisation ya Industrie',
+   415→    'hero.skill.2': 'Écosystèmes ya Mobile',
+   416→    'hero.skill.3': 'Architectures ya Desktop',
+   417→    'hero.skill.4': 'Fabrication ya Matériel',
+   418→    'hero.founder': 'Efandi na Henock Aduma Omokoko',
+   419→    
+   420→    'eco.title': 'Écosystème Tech ya RDC',
+   421→    'eco.subtitle': 'Constellation ya plateformes numériques souveraines esalemi mpo na République Démocratique du Congo.',
+   422→    'eco.vservices.title': 'VservicesRDC',
+   423→    'eco.vservices.desc': 'Écosystème ya services numériques pe marketplace hyper-scalable esalemi mpo na RDC. Ko connecter millions na services essentiels na infrastructure numérique intelligente.',
+   424→    'eco.vservices.stat1': '10M+ Baseurs Cibles',
+   425→    'eco.vservices.stat2': '99.9% SLA Disponibilité',
+   426→    'eco.vservices.stack': 'React Native, Node.js, PostgreSQL, Kubernetes, AWS',
+   427→    'eco.ecordc.title': 'EcoRDC',
+   428→    'eco.ecordc.desc': 'Innovations éco-technologiques, réseaux ya énergie verte pe solutions durables intelligentes. Kopesa énergie na révolution industrielle verte ya Afrique Centrale.',
+   429→    'eco.ecordc.stat1': '50MW Réseau Vert',
+   430→    'eco.ecordc.stat2': '40% Réduction Carbone',
+   431→    'eco.ecordc.stack': 'IoT, TensorFlow, Tech Solaire, Edge Computing, MQTT',
+   432→    'eco.mychurch.title': 'MyChurch',
+   433→    'eco.mychurch.desc': 'Administration ya eglise na cloud, métriques ya communauté pe plateforme ya engagement mobile. Kotransformer communautés spirituelles na technologie.',
+   434→    'eco.mychurch.stat1': '500+ Eglises',
+   435→    'eco.mychurch.stat2': '200K+ Membres',
+   436→    'eco.mychurch.stack': 'Flutter, Firebase, GraphQL, Cloud Functions, BigQuery',
+   437→    'eco.henockia.title': 'HENOCK IA',
+   438→    'eco.henockia.desc': 'Intelligence Artificielle propriétaire ya génération sika pe agent ya automatisation LLM. IA souveraine esalemi mpo na contextes africains pe koleka.',
+   439→    'eco.henockia.stat1': '175B Paramètres',
+   440→    'eco.henockia.stat2': '0.3s Temps ya Réponse',
+   441→    'eco.henockia.stack': 'PyTorch, Architecture Transformer, CUDA, Rust, WASM',
+   442→    'eco.viewDetails': 'Kotala Analyses',
+   443→    'eco.closeDetails': 'Ko fermer Panneau',
+   444→    'eco.architecture': 'Architecture Système',
+   445→    'eco.techStack': 'Stack Technologique',
+   446→    'eco.analytics': 'Analytique ya Performance',
+   447→    
+   448→    'bio.title': 'Molakisi oyo azali sima ya Machine',
+   449→    'bio.subtitle': 'Henock Aduma Omokoko',
+   450→    'bio.description': 'Henock Aduma Omokoko azali Fondateur, PDG pe Architecte Souverain ya HenoBuild. Kopekisa frontières kati ya logiciel pe matériel physique, Henock azali ko concevoir, ko programmer pe ko construire physiquement ba systèmes d\'automatisation complets. Mission na ye ezali ko transformer République Démocratique du Congo en puissance technologique souveraine na ko coder ba logiciels intelligents pe ko construire matériel autonome solide.',
+   451→    'bio.timeline.founded': '2020 — HenoBuild Efandi',
+   452→    'bio.timeline.founded.desc': 'Henock alance HenoBuild comme entreprise solo, ko fusionner ingénierie logicielle na conception matérielle mpo na kosala ba systèmes d\'automatisation intégrés.',
+   453→    'bio.timeline.expansion': '2021 — Expansion ya Écosystème',
+   454→    'bio.timeline.expansion.desc': 'VservicesRDC pe MyChurch mibotami — ba plateformes numériques ko servir millions na RDC, ko établir HenoBuild comme force ya tech africaine.',
+   455→    'bio.timeline.ai': '2022 — Souveraineté IA',
+   456→    'bio.timeline.ai.desc': 'Projet HENOCK IA ebandi — système IA propriétaire esalemi mpo na ko fonctionner de manière autonome, ko réduire dépendance na infrastructures IA étrangères.',
+   457→    'bio.timeline.hardware': '2023 — Division Matérielle',
+   458→    'bio.timeline.hardware.desc': 'HenoBuild e entrer na fabrication matérielle physique. Ba cartes ya circuit personnalisées, contrôleurs industriels pe grilles d\'automatisation esalemi na interne.',
+   459→    'bio.timeline.vision': '2024 — Vision Continentale',
+   460→    'bio.timeline.vision.desc': 'EcoRDC elance initiatives ya énergie verte. HenoBuild e étendre vision na ye mpo na ko transformer continent africain entier na technologie souveraine.',
+   461→    'bio.roles': 'Rôles Principaux',
+   462→    'bio.role1': 'Fondateur & PDG',
+   463→    'bio.role2': 'Architecte Logiciel Principal',
+   464→    'bio.role3': 'Directeur Ingénierie Matérielle',
+   465→    
+   466→    'bp.title': 'Portail Blueprint Interactif',
+   467→    'bp.subtitle': 'Ko concevoir pe exporter spécification ya architecture système personnalisée.',
+   468→    'bp.step1': 'Métadonnées Client',
+   469→    'bp.step1.fullName': 'Nkombo ya Mobimba',
+   470→    'bp.step1.company': 'Entreprise / Organisation',
+   471→    'bp.step1.email': 'Adresse Email',
+   472→    'bp.step1.phone': 'Numéro ya Téléphone',
+   473→    'bp.step1.phonePlaceholder': '+243 9XX XXX XXX',
+   474→    'bp.step2': 'Spécifications Système',
+   475→    'bp.step2.automation': 'Grille ya Automatisation',
+   476→    'bp.step2.mobile': 'Application Mobile',
+   477→    'bp.step2.desktop': 'Client Desktop',
+   478→    'bp.step2.web': 'Web Entreprise',
+   479→    'bp.step2.hardware': 'Prototype Matériel',
+   480→    'bp.step3': 'Portée ya Projet',
+   481→    'bp.step3.projectTitle': 'Titre ya Projet',
+   482→    'bp.step3.scope': 'Description Détaillée',
+   483→    'bp.step3.scopePlaceholder': 'Ko décrire vision ya projet na yo, ba exigences techniques pe ba résultats attendus en détail...',
+   484→    'bp.step3.words': 'ba mots',
+   485→    'bp.step4': 'Contraintes & Budget',
+   486→    'bp.step4.budget': 'Niveau ya Budget',
+   487→    'bp.step4.timeline': 'Matrice Temporelle',
+   488→    'bp.step4.months': 'ba mois',
+   489→    'bp.next': 'Étape Suivante',
+   490→    'bp.prev': 'Précédent',
+   491→    'bp.preview.title': 'FEUILLE YA SPÉCIFICATION D\'ARCHITECTURE SYSTÈME',
+   492→    'bp.preview.serial': 'Numéro ya Série',
+   493→    'bp.preview.client': 'Informations Client',
+   494→    'bp.preview.specs': 'Spécifications Système',
+   495→    'bp.preview.project': 'Définition ya Projet',
+   496→    'bp.preview.constraints': 'Contraintes ya Projet',
+   497→    'bp.export.pdf': 'Ko télécharger Blueprint PDF',
+   498→    'bp.export.word': 'Ko télécharger Blueprint Word',
+   499→    'bp.submit': 'Ko soumettre Projet',
+   500→    'bp.submit.title': 'Pona Pipeline na Yo ya Routage',
+   501→    'bp.submit.whatsapp': 'Routage na WhatsApp',
+   502→    'bp.submit.email': 'Routage na Email',
+   503→    'bp.submit.whatsappDesc': 'Ko envoyer blueprint na yo directement na Henock na WhatsApp mpo na révision immédiate.',
+   504→    'bp.submit.emailDesc': 'Ko ouvrir client email na yo na message pré-structuré. Ko attacher fichier blueprint oyo osuki télécharger.',
+   505→    'bp.validation.required': 'Champ oyo esengeli',
+   506→    'bp.validation.email': 'Ko entrer email valide',
+   507→    'bp.validation.phone': 'Ko entrer numéro valide (format +243)',
+   508→    'bp.validation.minChars': 'Minimum 10 caractères esengeli',
+   509→    'bp.keyword.tags': 'Ba Mots-clés Oyo Emonani',
+   510→    
+   511→    'contact.title': 'Commande ya Contact Quantique',
+   512→    'contact.subtitle': 'Ko établir canal ya communication sécurisé na siège ya HenoBuild.',
+   513→    'contact.phone': 'Ligne Directe',
+   514→    'contact.email': 'Email Sécurisé',
+   515→    'contact.form.name': 'Nkombo na Yo',
+   516→    'contact.form.email': 'Email na Yo',
+   517→    'contact.form.subject': 'Sujet',
+   518→    'contact.form.message': 'Message',
+   519→    'contact.form.send': 'Ko transmettre Message',
+   520→    'contact.form.sending': 'Transmission...',
+   521→    'contact.form.sent': 'Etransmi!',
+   522→    'contact.form.success': 'Message na yo etransmi na sécurité na HenoBuild.',
+   523→    
+   524→    'footer.rights': 'Ba droits nyonso e réservé.',
+   525→    'footer.founder': 'Efandi na Henock Aduma Omokoko',
+   526→    'footer.tagline': 'Technologie Souveraine. Excellence Africaine.',
+   527→  },
+   528→  
+   529→  sw: {
+   530→    'nav.home': 'Hub ya Neural',
+   531→    'nav.ecosystem': 'Mfumo wa Teknolojia',
+   532→    'nav.biography': 'Mjenzi',
+   533→    'nav.blueprint': 'Portal ya Blueprint',
+   534→    'nav.contact': 'Mawasiliano ya Quantum',
+   535→    
+   536→    'hero.headline': 'HenoBuild: Kuongoza Zama Mpya ya Otomatiki na Uhandisi wa Vifaa.',
+   537→    'hero.subheadline': 'Kuzaliwa kutoka kwa dira ya Henock Aduma Omokoko — ambapo akili ya programu inakutana na mashine ya kimwili kuunda mifumo ya teknolojia ya mamlaka.',
+   538→    'hero.cta.builder': 'Anzisha Mjenzi wa Mradi',
+   539→    'hero.cta.explore': 'Chunguza Mfumo',
+   540→    'hero.skill.1': 'Otomatiki ya Viwanda',
+   541→    'hero.skill.2': 'Mifumo ya Simu',
+   542→    'hero.skill.3': 'Miundo ya Desktop',
+   543→    'hero.skill.4': 'Utengenezaji wa Vifaa',
+   544→    'hero.founder': 'Ilianzishwa na Henock Aduma Omokoko',
+   545→    
+   546→    'eco.title': 'Mfumo wa Teknolojia wa DRC',
+   547→    'eco.subtitle': 'Mkunganiko wa majukwaa ya kidijitali ya mamlaka yaliyoundwa kwa Jamhuri ya Kidemokrasia ya Congo.',
+   548→    'eco.vservices.title': 'VservicesRDC',
+   549→    'eco.vservices.desc': 'Mfumo wa huduma za kidijitali na soko la hyper-scalable ulioundwa kwa DRC. Kuunganisha mamilioni na huduma muhimu kupitia miundombinu ya kidijitali ya akili.',
+   550→    'eco.vservices.stat1': '10M+ Watumiaji Lengo',
+   551→    'eco.vservices.stat2': '99.9% SLA Ya Uendeshaji',
+   552→    'eco.vservices.stack': 'React Native, Node.js, PostgreSQL, Kubernetes, AWS',
+   553→    'eco.ecordc.title': 'EcoRDC',
+   554→    'eco.ecordc.desc': 'Ubunifu wa teknolojia ya kijani, mtandao wa nishati ya kijani, na suluhisho endelevu za akili. Kusukuma mapinduzi ya viwanda ya kijani katika Afrika ya Kati.',
+   555→    'eco.ecordc.stat1': '50MW Mtandao wa Kijani',
+   556→    'eco.ecordc.stat2': '40% Upungufu wa Kaboni',
+   557→    'eco.ecordc.stack': 'IoT, TensorFlow, Teknolojia ya Jua, Edge Computing, MQTT',
+   558→    'eco.mychurch.title': 'MyChurch',
+   559→    'eco.mychurch.desc': 'Utawala wa kanisa wa hali ya juu unaotumia wingu, vipimo vya jamii, na jukwaa la ushiriki wa simu. Kubadilisha jumuiya za kiroho kupitia teknolojia.',
+   560→    'eco.mychurch.stat1': '500+ Makanisa',
+   561→    'eco.mychurch.stat2': '200K+ Wanachama',
+   562→    'eco.mychurch.stack': 'Flutter, Firebase, GraphQL, Cloud Functions, BigQuery',
+   563→    'eco.henockia.title': 'HENOCK IA',
+   564→    'eco.henockia.desc': 'Akili Bandia ya kizazi kipya ya kipekee na wakala wa otomatiki wa LLM wa kibinafsi. AI ya mamlaka iliyojengwa kwa muktadha wa Afrika na zaidi.',
+   565→    'eco.henockia.stat1': '175B Vigezo',
+   566→    'eco.henockia.stat2': '0.3s Muda wa Jibu',
+   567→    'eco.henockia.stack': 'PyTorch, Miundo ya Transformer, CUDA, Rust, WASM',
+   568→    'eco.viewDetails': 'Tazama Uchambuzi Wa Kina',
+   569→    'eco.closeDetails': 'Funga Paneli',
+   570→    'eco.architecture': 'Miundo ya Mfumo',
+   571→    'eco.techStack': 'Teknolojia Zilizotumika',
+   572→    'eco.analytics': 'Uchambuzi wa Utendaji',
+   573→    
+   574→    'bio.title': 'Akili Nyuma ya Mashine',
+   575→    'bio.subtitle': 'Henock Aduma Omokoko',
+   576→    'bio.description': 'Henock Aduma Omokoko ni Mwanzilishi, Mkurugenzi Mkuu, na Mjenzi Mkuu wa HenoBuild. Akikataa mipaka kati ya programu na vifaa vya kimwili, Henock anaunda, kuandika programu, na kujenga kimwili mifumo ya otomatiki kamili. Dhamira yake ni kubadilisha Jamhuri ya Kidemokrasia ya Congo kuwa nguvu ya teknolojia ya mamlaka kwa kuandika programu za akili na kujenga vifaa vigumu vya kujitegemea.',
+   577→    'bio.timeline.founded': '2020 — HenoBuild Ilianzishwa',
+   578→    'bio.timeline.founded.desc': 'Henock anazindua HenoBuild kama shughuli ya kibinafsi, akiunganisha uhandisi wa programu na muundo wa vifaa kujenga mifumo ya otomatiki kamili.',
+   579→    'bio.timeline.expansion': '2021 — Upanuzi wa Mfumo',
+   580→    'bio.timeline.expansion.desc': 'VservicesRDC na MyChurch zinazaliwa — majukwaa ya kidijitali yanasaidia mamilioni kote DRC, kuthibitisha HenoBuild kama nguvu katika teknolojia ya Afrika.',
+   581→    'bio.timeline.ai': '2022 — Mamlaka ya AI',
+   582→    'bio.timeline.ai.desc': 'Mradi wa HENOCK IA unaanzishwa — mfumo wa AI wa kipekee ulioundwa kufanya kazi kwa kujitegemea, kupunguza utegemezi kwa miundombinu ya AI ya kigeni.',
+   583→    'bio.timeline.hardware': '2023 — Idara ya Vifaa',
+   584→    'bio.timeline.hardware.desc': 'HenoBuild inaingia katika utengenezaji wa vifaa vya kimwili. Bodi za mzunguko za kibinafsi, vidhibiti vya viwanda, na mtandao wa otomatiki zimeundwa na kujengwa ndani.',
+   585→    'bio.timeline.vision': '2024 — Diraa ya Bara',
+   586→    'bio.timeline.vision.desc': 'EcoRDC inazindua mipango ya nishati ya kijani. HenoBuild inapanua diraa yake kubadilisha bara la Afrika nzima kupitia teknolojia ya mamlaka.',
+   587→    'bio.roles': 'Majukumu Makuu',
+   588→    'bio.role1': 'Mwanzilishi & Mkurugenzi Mkuu',
+   589→    'bio.role2': 'Mjenzi Mkuu wa Programu',
+   590→    'bio.role3': 'Mkuu wa Uhandisi wa Vifaa',
+   591→    
+   592→    'bp.title': 'Portal ya Blueprint ya Mradi',
+   593→    'bp.subtitle': 'Buni na uhamishe tamko lako la mfumo wa ujenzi wa kibinafsi.',
+   594→    'bp.step1': 'Taarifa za Mteja',
+   595→    'bp.step1.fullName': 'Jina Kamili',
+   596→    'bp.step1.company': 'Kampuni / Shirika',
+   597→    'bp.step1.email': 'Anwani ya Barua Pepe',
+   598→    'bp.step1.phone': 'Nambari ya Simu',
+   599→    'bp.step1.phonePlaceholder': '+243 9XX XXX XXX',
+   600→    'bp.step2': 'Vipengele vya Mfumo',
+   601→    'bp.step2.automation': 'Mtandao wa Otomatiki',
+   602→    'bp.step2.mobile': 'Programu ya Simu',
+   603→    'bp.step2.desktop': 'Programu ya Desktop',
+   604→    'bp.step2.web': 'Wavuti ya Biashara',
+   605→    'bp.step2.hardware': 'Prototype ya Vifaa',
+   606→    'bp.step3': 'Upeo wa Mradi',
+   607→    'bp.step3.projectTitle': 'Kichwa cha Mradi',
+   608→    'bp.step3.scope': 'Maelezo ya Kina',
+   609→    'bp.step3.scopePlaceholder': 'Eleza diraa ya mradi wako, mahitaji ya kiufundi, na matokeo unayotarajia kwa kina...',
+   610→    'bp.step3.words': 'maneno',
+   611→    'bp.step4': 'Vikwazo & Bajeti',
+   612→    'bp.step4.budget': 'Kiwango cha Bajeti',
+   613→    'bp.step4.timeline': 'Mpangilio wa Muda',
+   614→    'bp.step4.months': 'miezi',
+   615→    'bp.next': 'Hatua Inayofuata',
+   616→    'bp.prev': 'Iliyopita',
+   617→    'bp.preview.title': 'KARATASI YA TAMKO LA MFUMO WA UJENZI',
+   618→    'bp.preview.serial': 'Nambari ya Serial',
+   619→    'bp.preview.client': 'Taarifa za Mteja',
+   620→    'bp.preview.specs': 'Vipengele vya Mfumo',
+   621→    'bp.preview.project': 'Ufafanuzi wa Mradi',
+   622→    'bp.preview.constraints': 'Vikwazo vya Mradi',
+   623→    'bp.export.pdf': 'Pakua Blueprint PDF',
+   624→    'bp.export.word': 'Pakua Blueprint Word',
+   625→    'bp.submit': 'Wasilisha Mradi',
+   626→    'bp.submit.title': 'Chagua Njia ya Kusambaza',
+   627→    'bp.submit.whatsapp': 'Tuma kupitia WhatsApp',
+   628→    'bp.submit.email': 'Tuma kupitia Barua Pepe',
+   629→    'bp.submit.whatsappDesc': 'Tuma blueprint yako moja kwa moja kwa Henock kupitia WhatsApp kwa ukaguzi wa haraka.',
+   630→    'bp.submit.emailDesc': 'Fungua programu yako ya barua pepe na ujumbe ulioandaliwa. Ambatisha faili ya blueprint uliyopakua.',
+   631→    'bp.validation.required': 'Sehemu hii inahitajika',
+   632→    'bp.validation.email': 'Tafadhali ingiza barua pepe halali',
+   633→    'bp.validation.phone': 'Tafadhali ingiza nambari halali (muundo +243)',
+   634→    'bp.validation.minChars': 'Angalau herufi 10 zinahitajika',
+   635→    'bp.keyword.tags': 'Maneno muhimu yaliyogunduliwa',
+   636→    
+   637→    'contact.title': 'Amri ya Mawasiliano ya Quantum',
+   638→    'contact.subtitle': 'Kuanzisha njia ya mawasiliano salama na makao makuu ya HenoBuild.',
+   639→    'contact.phone': 'Mstari wa Moja kwa Moja',
+   640→    'contact.email': 'Barua Pepe Salama',
+   641→    'contact.form.name': 'Jina Lako',
+   642→    'contact.form.email': 'Barua Pepe Yako',
+   643→    'contact.form.subject': 'Mada',
+   644→    'contact.form.message': 'Ujumbe',
+   645→    'contact.form.send': 'Tuma Ujumbe',
+   646→    'contact.form.sending': 'Inatuma...',
+   647→    'contact.form.sent': 'Imetumwa!',
+   648→    'contact.form.success': 'Ujumbe wako umetumwa kwa usalama kwa HenoBuild.',
+   649→    
+   650→    'footer.rights': 'Haki zote zimehifadhiwa.',
+   651→    'footer.founder': 'Ilianzishwa na Henock Aduma Omokoko',
+   652→    'footer.tagline': 'Teknolojia ya Mamlaka. Ubora wa Afrika.',
+   653→  },
+   654→};
+   655→
+   656→export function getTranslation(lang: Language, key: keyof TranslationKeys): string {
+   657→  return translations[lang]?.[key] || translations.en[key] || key;
+   658→}
+   659→
+   660→export function t(lang: Language, key: keyof TranslationKeys): string {
+   661→  return getTranslation(lang, key);
+   662→}
+   663→
+   664→export default translations;
+   665→

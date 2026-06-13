@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Language, t, languageNames, languageFlags } from '@/lib/i18n';
 import ParticleCanvas from '@/components/henobuild/ParticleCanvas';
@@ -27,21 +27,26 @@ const tabConfig = [
 
 const languages: Language[] = ['en', 'fr', 'ln', 'sw'];
 
-function getSavedLanguage(): Language {
-  if (typeof window !== 'undefined') {
-    const saved = localStorage.getItem('henobuild-lang') as Language | null;
-    if (saved && languages.includes(saved)) return saved;
-  }
-  return 'en';
-}
-
 export default function Home() {
   const [showSplash, setShowSplash] = useState(true);
   const [activeTab, setActiveTab] = useState(0);
-  const [lang, setLang] = useState<Language>(getSavedLanguage);
+  const [lang, setLang] = useState<Language>('en');
+  const [mounted, setMounted] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [showGeoSphere, setShowGeoSphere] = useState(false);
+
+  // Load saved language after mount to avoid hydration mismatch
+  useEffect(() => {
+    const saved = localStorage.getItem('henobuild-lang') as Language | null;
+    if (saved && languages.includes(saved)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLang(saved);
+      localStorage.setItem('henobuild-lang', saved);
+    }
+     
+    setMounted(true);
+  }, []);
 
   const changeLang = (newLang: Language) => {
     setLang(newLang);
@@ -265,7 +270,7 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="fluid-text-xs font-mono text-muted-foreground">
-                    &copy; {new Date().getFullYear()} HenoBuild. {t(lang, 'footer.rights')}
+                    &copy; 2025 HenoBuild. {t(lang, 'footer.rights')}
                   </p>
                   <p className="fluid-text-xs font-mono text-neon-cyan/60">
                     {t(lang, 'footer.founder')}

@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { Language, t } from '@/lib/i18n';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   ChevronRight, ChevronLeft, Download, FileText, FileDown,
   Send, MessageCircle, Mail, Check, AlertCircle, Tag
@@ -74,7 +74,15 @@ export default function BlueprintTab({ lang }: BlueprintTabProps) {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showSubmitModal, setShowSubmitModal] = useState(false);
-  const serialNumber = useMemo(() => generateSerialNumber(), []);
+  const [serialNumber, setSerialNumber] = useState('HB-0000-0000');
+
+  // Generate serial number after mount to avoid hydration mismatch
+  useEffect(() => {
+    const prefix = 'HB';
+    const timestamp = Date.now().toString(36).toUpperCase();
+    const random = Math.random().toString(36).substring(2, 6).toUpperCase();
+    setSerialNumber(`${prefix}-${timestamp}-${random}`);
+  }, []);
 
   const updateField = useCallback((field: keyof FormData, value: string | number | string[]) => {
     setFormData(prev => ({ ...prev, [field]: value }));
