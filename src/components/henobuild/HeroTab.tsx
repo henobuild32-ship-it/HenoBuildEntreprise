@@ -2,17 +2,18 @@
 
 import { motion, AnimatePresence } from 'framer-motion';
 import { Language, t } from '@/lib/i18n';
-import { ChevronRight, Zap, Cpu, Globe, Cog } from 'lucide-react';
+import { ChevronRight, Zap, Cpu, Globe, Cog, Globe2 } from 'lucide-react';
 import { useEffect, useState, useCallback } from 'react';
 
 interface HeroTabProps {
   lang: Language;
   onNavigate: (tab: number) => void;
+  onOpenGeoSphere: () => void;
 }
 
 const skillIcons = [Cog, Globe, Cpu, Zap];
 
-export default function HeroTab({ lang, onNavigate }: HeroTabProps) {
+export default function HeroTab({ lang, onNavigate, onOpenGeoSphere }: HeroTabProps) {
   const [currentSkill, setCurrentSkill] = useState(0);
   const skills = [
     t(lang, 'hero.skill.1'),
@@ -121,29 +122,61 @@ export default function HeroTab({ lang, onNavigate }: HeroTabProps) {
         initial={{ y: 30, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 1, duration: 0.5 }}
-        className="flex flex-col sm:flex-row gap-4 sm:gap-6"
+        className="flex flex-col items-center gap-4 sm:gap-6"
       >
-        <button
-          onClick={() => onNavigate(3)}
-          className="group relative px-8 py-3.5 rounded-xl font-semibold fluid-text-base overflow-hidden transition-all duration-300"
+        <div className="flex flex-col sm:flex-row gap-4 sm:gap-6">
+          <button
+            onClick={() => onNavigate(3)}
+            className="group relative px-8 py-3.5 rounded-xl font-semibold fluid-text-base overflow-hidden transition-all duration-300"
+          >
+            <div className="absolute inset-0 gradient-cyan-violet opacity-90 group-hover:opacity-100 transition-opacity" />
+            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl gradient-cyan-violet" />
+            <span className="relative z-10 flex items-center gap-2 text-background">
+              {t(lang, 'hero.cta.builder')}
+              <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            </span>
+          </button>
+
+          <button
+            onClick={() => onNavigate(1)}
+            className="group px-8 py-3.5 rounded-xl font-semibold fluid-text-base glass border-glow-cyan hover:bg-white/5 transition-all duration-300 text-neon-cyan"
+          >
+            <span className="flex items-center gap-2">
+              {t(lang, 'hero.cta.explore')}
+              <Globe className="w-4 h-4 group-hover:rotate-12 transition-transform" />
+            </span>
+          </button>
+        </div>
+
+        {/* GeoSphere Button — Premium floating */}
+        <motion.button
+          onClick={onOpenGeoSphere}
+          initial={{ y: 20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ delay: 1.3, duration: 0.6 }}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.97 }}
+          className="group relative px-8 py-4 rounded-2xl font-semibold fluid-text-base overflow-hidden transition-all duration-500 animate-pulse"
+          style={{
+            animationDuration: '3s',
+          }}
         >
-          <div className="absolute inset-0 gradient-cyan-violet opacity-90 group-hover:opacity-100 transition-opacity" />
-          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 blur-xl gradient-cyan-violet" />
-          <span className="relative z-10 flex items-center gap-2 text-background">
-            {t(lang, 'hero.cta.builder')}
+          {/* Animated gradient background */}
+          <div className="absolute inset-0 bg-gradient-to-r from-neon-cyan via-neon-violet to-neon-emerald opacity-80 group-hover:opacity-100 transition-opacity" 
+            style={{ backgroundSize: '200% 100%', animation: 'gradientShift 3s ease infinite' }} />
+          
+          {/* Glass overlay */}
+          <div className="absolute inset-0 backdrop-blur-sm bg-white/5" />
+          
+          {/* Floating glow */}
+          <div className="absolute -inset-2 rounded-3xl opacity-40 group-hover:opacity-80 transition-opacity duration-500 blur-xl bg-gradient-to-r from-neon-cyan via-neon-violet to-neon-emerald" />
+          
+          <span className="relative z-10 flex items-center gap-3 text-background font-bold">
+            <Globe2 className="w-5 h-5 group-hover:rotate-[360deg] transition-transform duration-1000" />
+            View HenoBuild Competency Level
             <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </span>
-        </button>
-
-        <button
-          onClick={() => onNavigate(1)}
-          className="group px-8 py-3.5 rounded-xl font-semibold fluid-text-base glass border-glow-cyan hover:bg-white/5 transition-all duration-300 text-neon-cyan"
-        >
-          <span className="flex items-center gap-2">
-            {t(lang, 'hero.cta.explore')}
-            <Globe className="w-4 h-4 group-hover:rotate-12 transition-transform" />
-          </span>
-        </button>
+        </motion.button>
       </motion.div>
 
       {/* Founder credit */}

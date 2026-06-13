@@ -10,6 +10,9 @@ import EcosystemTab from '@/components/henobuild/EcosystemTab';
 import BiographyTab from '@/components/henobuild/BiographyTab';
 import BlueprintTab from '@/components/henobuild/BlueprintTab';
 import ContactTab from '@/components/henobuild/ContactTab';
+import dynamic from 'next/dynamic';
+
+const GeoSphereSystem = dynamic(() => import('@/components/henobuild/geosphere/GeoSphereSystem'), { ssr: false });
 import {
   Zap, Globe, User, FileCode, Phone, ChevronDown, Menu, X, Languages
 } from 'lucide-react';
@@ -38,6 +41,7 @@ export default function Home() {
   const [lang, setLang] = useState<Language>(getSavedLanguage);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [showGeoSphere, setShowGeoSphere] = useState(false);
 
   const changeLang = (newLang: Language) => {
     setLang(newLang);
@@ -242,7 +246,7 @@ export default function Home() {
               transition={{ duration: 0.4, ease: 'easeInOut' }}
               className="relative z-10"
             >
-              {activeTab === 0 && <HeroTab lang={lang} onNavigate={navigateTo} />}
+              {activeTab === 0 && <HeroTab lang={lang} onNavigate={navigateTo} onOpenGeoSphere={() => setShowGeoSphere(true)} />}
               {activeTab === 1 && <EcosystemTab lang={lang} />}
               {activeTab === 2 && <BiographyTab lang={lang} />}
               {activeTab === 3 && <BlueprintTab lang={lang} />}
@@ -275,7 +279,14 @@ export default function Home() {
           </div>
         </footer>
 
-        {/* Click-away handler for language menu */}
+        {/* GeoSphere Intelligence System */}
+      <AnimatePresence>
+        {showGeoSphere && (
+          <GeoSphereSystem lang={lang} onBack={() => setShowGeoSphere(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* Click-away handler for language menu */}
         {showLangMenu && (
           <div
             className="fixed inset-0 z-10"
