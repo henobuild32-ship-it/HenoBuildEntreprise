@@ -1,0 +1,1291 @@
+     1→     1→'use client';
+     2→     2→
+     3→     3→import { useRef, useMemo, useCallback, useEffect, useState, Suspense } from 'react';
+     4→     4→import { Canvas, useFrame, useThree, useLoader } from '@react-three/fiber';
+     5→     5→import { OrbitControls, Html } from '@react-three/drei';
+     6→     6→import * as THREE from 'three';
+     7→     7→import { feature } from 'topojson-client';
+     8→     8→import type { Topology, GeometryCollection } from 'topojson-specification';
+     9→     9→import { CountryData, DRCProvince } from '@/lib/geoData';
+    10→    10→
+    11→    11→// ─────────────────────────────────────────────────────────────
+    12→    12→// Types
+    13→    13→// ─────────────────────────────────────────────────────────────
+    14→    14→type GeoMode = 'world' | 'africa' | 'drc';
+    15→    15→
+    16→    16→interface Globe3DProps {
+    17→    17→  mode: GeoMode;
+    18→    18→  focusCoords: [number, number] | null;
+    19→    19→  countries: CountryData[];
+    20→    20→  provinces: DRCProvince[];
+    21→    21→  networkNodes: { name: string; coords: number[]; type: 'active' | 'expanding' | 'target'; score: number }[];
+    22→    22→  onCountryClick: (country: CountryData) => void;
+    23→    23→  onProvinceClick: (province: DRCProvince) => void;
+    24→    24→  showNetwork: boolean;
+    25→    25→}
+    26→    26→
+    27→    27→/** Minimal GeoJSON feature shape used for border rendering */
+    28→    28→interface GeoFeature {
+    29→    29→  type: string;
+    30→    30→  id?: string | number;
+    31→    31→  properties: { name?: string };
+    32→    32→  geometry: { type: string; coordinates: number[][][] | number[][][][] };
+    33→    33→}
+    34→    34→
+    35→    35→// ─────────────────────────────────────────────────────────────
+    36→    36→// Constants
+    37→    37→// ─────────────────────────────────────────────────────────────
+    38→    38→const GLOBE_RADIUS = 2;
+    39→    39→const BORDER_RADIUS = GLOBE_RADIUS * 1.001; // slightly above surface to prevent z-fighting
+    40→    40→
+    41→    41→const TEXTURES = {
+    42→    42→  dayMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-blue-marble.jpg',
+    43→    43→  nightMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-night.jpg',
+    44→    44→  bumpMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-topology.png',
+    45→    45→  specularMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-water.png',
+    46→    46→  cloudMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-clouds.png',
+    47→    47→};
+    48→    48→
+    49→    49→const GEOJSON_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+    50→    50→
+    51→    51→const AFRICAN_COUNTRY_NAMES = new Set([
+    52→    52→  'Democratic Republic of Congo', 'Republic of Congo', 'Angola', 'Nigeria', 'South Africa',
+    53→    53→  'Kenya', 'Ethiopia', 'Egypt', 'Tanzania', 'Ghana', 'Cameroon', 'Senegal', 'Rwanda',
+    54→    54→  'Uganda', 'Morocco', 'Mozambique', 'Madagascar', 'Ivory Coast', 'Zambia', 'Zimbabwe',
+    55→    55→]);
+    56→    56→
+    57→    57→/** Pre-defined meaningful network routes (indices into networkNodes) */
+    58→    58→const NETWORK_CONNECTIONS: [number, number][] = [
+    59→    59→  // DRC internal backbone
+    60→    60→  [0, 1], [0, 11], [0, 12], [0, 13], [0, 14],
+    61→    61→  [1, 12], [1, 11], [11, 14],
+    62→    62→  // DRC → expanding African hubs
+    63→    63→  [0, 2], [0, 3], [1, 4], [11, 5],
+    64→    64→  // Cross-Africa
+    65→    65→  [2, 5], [3, 5],
+    66→    66→  // Africa → international targets
+    67→    67→  [2, 6], [3, 8], [4, 8], [6, 7], [7, 9], [4, 10],
+    68→    68→];
+    69→    69→
+    70→    70→// ─────────────────────────────────────────────────────────────
+    71→    71→// Helper functions
+    72→    72→// ─────────────────────────────────────────────────────────────
+    73→    73→
+    74→    74→/** Convert latitude / longitude to a 3D position on a sphere */
+    75→    75→function latLngToVector3(lat: number, lng: number, radius: number): THREE.Vector3 {
+    76→    76→  const phi = (90 - lat) * (Math.PI / 180);
+    77→    77→  const theta = (lng + 180) * (Math.PI / 180);
+    78→    78→  const x = -(radius * Math.sin(phi) * Math.cos(theta));
+    79→    79→  const y = radius * Math.cos(phi);
+    80→    80→  const z = radius * Math.sin(phi) * Math.sin(theta);
+    81→    81→  return new THREE.Vector3(x, y, z);
+    82→    82→}
+    83→    83→
+    84→    84→/** Create great-circle arc points elevated above the globe surface */
+    85→    85→function createArcPoints(
+    86→    86→  startLat: number,
+    87→    87→  startLng: number,
+    88→    88→  endLat: number,
+    89→    89→  endLng: number,
+    90→    90→  segments: number = 64,
+    91→    91→): THREE.Vector3[] {
+    92→    92→  const start = latLngToVector3(startLat, startLng, GLOBE_RADIUS).normalize();
+    93→    93→  const end = latLngToVector3(endLat, endLng, GLOBE_RADIUS).normalize();
+    94→    94→  const angle = start.angleTo(end);
+    95→    95→
+    96→    96→  const points: THREE.Vector3[] = [];
+    97→    97→  for (let i = 0; i <= segments; i++) {
+    98→    98→    const t = i / segments;
+    99→    99→
+   100→   100→    // Spherical linear interpolation (slerp)
+   101→   101→    let point: THREE.Vector3;
+   102→   102→    if (angle < 0.001) {
+   103→   103→      point = start.clone();
+   104→   104→    } else {
+   105→   105→      const sinAngle = Math.sin(angle);
+   106→   106→      const a = Math.sin((1 - t) * angle) / sinAngle;
+   107→   107→      const b = Math.sin(t * angle) / sinAngle;
+   108→   108→      point = new THREE.Vector3(
+   109→   109→        a * start.x + b * end.x,
+   110→   110→        a * start.y + b * end.y,
+   111→   111→        a * start.z + b * end.z,
+   112→   112→      );
+   113→   113→    }
+   114→   114→
+   115→   115→    // Elevate above surface: peak at t=0.5, zero at ends
+   116→   116→    const elevation = Math.sin(t * Math.PI) * angle * 0.25;
+   117→   117→    point.multiplyScalar(GLOBE_RADIUS + elevation * 0.3);
+   118→   118→
+   119→   119→    points.push(point);
+   120→   120→  }
+   121→   121→  return points;
+   122→   122→}
+   123→   123→
+   124→   124→/** Add line-segment vertices from a GeoJSON coordinate ring */
+   125→   125→function addRingSegments(ring: number[][], positions: number[]) {
+   126→   126→  for (let i = 0; i < ring.length - 1; i++) {
+   127→   127→    const [lng1, lat1] = ring[i];
+   128→   128→    const [lng2, lat2] = ring[i + 1];
+   129→   129→    const p1 = latLngToVector3(lat1, lng1, BORDER_RADIUS);
+   130→   130→    const p2 = latLngToVector3(lat2, lng2, BORDER_RADIUS);
+   131→   131→    positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+   132→   132→  }
+   133→   133→}
+   134→   134→
+   135→   135→/** Build a THREE.BufferGeometry containing all border segments from GeoJSON features */
+   136→   136→function createBorderGeometry(features: GeoFeature[]): THREE.BufferGeometry {
+   137→   137→  const positions: number[] = [];
+   138→   138→
+   139→   139→  features.forEach((f) => {
+   140→   140→    const { geometry } = f;
+   141→   141→    if (geometry.type === 'Polygon') {
+   142→   142→      (geometry.coordinates as number[][][]).forEach((ring) => addRingSegments(ring, positions));
+   143→   143→    } else if (geometry.type === 'MultiPolygon') {
+   144→   144→      (geometry.coordinates as number[][][][]).forEach((polygon) =>
+   145→   145→        polygon.forEach((ring) => addRingSegments(ring, positions)),
+   146→   146→      );
+   147→   147→    }
+   148→   148→  });
+   149→   149→
+   150→   150→  const geo = new THREE.BufferGeometry();
+   151→   151→  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+   152→   152→  return geo;
+   153→   153→}
+   154→   154→
+   155→   155→// ─────────────────────────────────────────────────────────────
+   156→   156→// Shader strings
+   157→   157→// ─────────────────────────────────────────────────────────────
+   158→   158→
+   159→   159→const earthVertexShader = /* glsl */ `
+   160→   160→  varying vec3 vNormal;
+   161→   161→  varying vec2 vUv;
+   162→   162→  varying vec3 vWorldPosition;
+   163→   163→
+   164→   164→  void main() {
+   165→   165→    vNormal = normalize(normalMatrix * normal);
+   166→   166→    vUv = uv;
+   167→   167→    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+   168→   168→    vWorldPosition = worldPos.xyz;
+   169→   169→    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+   170→   170→  }
+   171→   171→`;
+   172→   172→
+   173→   173→const earthFragmentShader = /* glsl */ `
+   174→   174→  uniform sampler2D dayMap;
+   175→   175→  uniform sampler2D nightMap;
+   176→   176→  uniform sampler2D bumpMap;
+   177→   177→  uniform sampler2D specularMap;
+   178→   178→  uniform vec3 sunDirection;
+   179→   179→  uniform float uTime;
+   180→   180→  uniform float uMode;
+   181→   181→
+   182→   182→  varying vec3 vNormal;
+   183→   183→  varying vec2 vUv;
+   184→   184→  varying vec3 vWorldPosition;
+   185→   185→
+   186→   186→  void main() {
+   187→   187→    vec3 normal = normalize(vNormal);
+   188→   188→    vec3 sunDir = normalize(sunDirection);
+   189→   189→
+   190→   190→    // --- Bump map: subtle terrain elevation shading ---
+   191→   191→    float bump = texture2D(bumpMap, vUv).r;
+   192→   192→
+   193→   193→    // --- Specular map: water = bright, land = dark ---
+   194→   194→    float specMask = texture2D(specularMap, vUv).r;
+   195→   195→
+   196→   196→    // --- Day / night blending with smooth terminator ---
+   197→   197→    float sunDot = dot(normal, sunDir);
+   198→   198→    float dayFactor = smoothstep(-0.15, 0.3, sunDot);
+   199→   199→
+   200→   200→    // Sample textures
+   201→   201→    vec3 dayColor = texture2D(dayMap, vUv).rgb;
+   202→   202→    vec3 nightColor = texture2D(nightMap, vUv).rgb;
+   203→   203→
+   204→   204→    // Apply bump to day side for terrain variation
+   205→   205→    dayColor *= 0.85 + 0.15 * bump;
+   206→   206→
+   207→   207→    // Night side: boost city lights
+   208→   208→    nightColor *= 1.8;
+   209→   209→
+   210→   210→    // Blend
+   211→   211→    vec3 color = mix(nightColor, dayColor, dayFactor);
+   212→   212→
+   213→   213→    // --- Specular highlight on water (day side) ---
+   214→   214→    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+   215→   215→    vec3 halfDir = normalize(sunDir + viewDir);
+   216→   216→    float spec = pow(max(dot(normal, halfDir), 0.0), 64.0) * specMask * dayFactor;
+   217→   217→    color += vec3(1.0, 0.96, 0.88) * spec * 0.55;
+   218→   218→
+   219→   219→    // --- Atmosphere rim glow (Fresnel) ---
+   220→   220→    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 4.0);
+   221→   221→    vec3 atmosColor = mix(vec3(0.25, 0.55, 1.0), vec3(0.1, 0.75, 1.0), fresnel);
+   222→   222→    color += atmosColor * fresnel * 0.25 * dayFactor;
+   223→   223→    // Slight rim glow on night side too
+   224→   224→    color += vec3(0.05, 0.15, 0.4) * fresnel * 0.15 * (1.0 - dayFactor);
+   225→   225→
+   226→   226→    // --- Mode-specific regional highlights ---
+   227→   227→    if (uMode > 0.5) {
+   228→   228→      // Africa highlight
+   229→   229→      float aLat = smoothstep(0.0, 0.5, 1.0 - abs(vUv.y - 0.55) * 4.0);
+   230→   230→      float aLng = smoothstep(0.0, 0.5, 1.0 - abs(vUv.x - 0.53) * 5.0);
+   231→   231→      color += vec3(0.0, 0.96, 1.0) * 0.08 * aLat * aLng;
+   232→   232→    }
+   233→   233→    if (uMode > 1.5) {
+   234→   234→      // DRC highlight
+   235→   235→      float dLat = smoothstep(0.0, 0.3, 1.0 - abs(vUv.y - 0.56) * 10.0);
+   236→   236→      float dLng = smoothstep(0.0, 0.3, 1.0 - abs(vUv.x - 0.55) * 8.0);
+   237→   237→      color += vec3(0.06, 0.72, 0.51) * 0.18 * dLat * dLng;
+   238→   238→    }
+   239→   239→
+   240→   240→    gl_FragColor = vec4(color, 1.0);
+   241→   241→  }
+   242→   242→`;
+   243→   243→
+   244→   244→const atmosphereVertexShader = /* glsl */ `
+   245→   245→  varying vec3 vNormal;
+   246→   246→  varying vec3 vWorldPosition;
+   247→   247→
+   248→   248→  void main() {
+   249→   249→    vNormal = normalize(normalMatrix * normal);
+   250→   250→    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+   251→   251→    vWorldPosition = worldPos.xyz;
+   252→   252→    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+   253→   253→  }
+   254→   254→`;
+   255→   255→
+   256→   256→const atmosphereFragmentShader = /* glsl */ `
+   257→   257→  varying vec3 vNormal;
+   258→   258→  varying vec3 vWorldPosition;
+   259→   259→
+   260→   260→  void main() {
+   261→   261→    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+   262→   262→    float intensity = pow(0.7 - dot(vNormal, viewDir), 4.0);
+   263→   263→    // Realistic blue-cyan Rayleigh scattering gradient
+   264→   264→    vec3 innerColor = vec3(0.3, 0.6, 1.0);
+   265→   265→    vec3 outerColor = vec3(0.1, 0.85, 1.0);
+   266→   266→    vec3 color = mix(innerColor, outerColor, intensity);
+   267→   267→    gl_FragColor = vec4(color, intensity * 0.45);
+   268→   268→  }
+   269→   269→`;
+   270→   270→
+   271→   271→const starVertexShader = /* glsl */ `
+   272→   272→  attribute float aSize;
+   273→   273→  attribute float aPhase;
+   274→   274→  uniform float uTime;
+   275→   275→  varying float vAlpha;
+   276→   276→
+   277→   277→  void main() {
+   278→   278→    // Subtle twinkling
+   279→   279→    float twinkle = sin(uTime * 1.5 + aPhase * 6.2831) * 0.3 + 0.7;
+   280→   280→    vAlpha = twinkle;
+   281→   281→
+   282→   282→    vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+   283→   283→    gl_PointSize = aSize * (200.0 / -mvPosition.z);
+   284→   284→    gl_Position = projectionMatrix * mvPosition;
+   285→   285→  }
+   286→   286→`;
+   287→   287→
+   288→   288→const starFragmentShader = /* glsl */ `
+   289→   289→  varying float vAlpha;
+   290→   290→
+   291→   291→  void main() {
+   292→   292→    float dist = length(gl_PointCoord - vec2(0.5));
+   293→   293→    if (dist > 0.5) discard;
+   294→   294→    float alpha = (1.0 - smoothstep(0.0, 0.5, dist)) * vAlpha * 0.85;
+   295→   295→    gl_FragColor = vec4(0.92, 0.94, 1.0, alpha);
+   296→   296→  }
+   297→   297→`;
+   298→   298→
+   299→   299→// ─────────────────────────────────────────────────────────────
+   300→   300→// Fallback sphere while textures load
+   301→   301→// ─────────────────────────────────────────────────────────────
+   302→   302→function FallbackSphere() {
+   303→   303→  return (
+   304→   304→    <mesh>
+   305→   305→      <sphereGeometry args={[GLOBE_RADIUS, 32, 32]} />
+   306→   306→      <meshStandardMaterial color="#0a1628" roughness={1} />
+   307→   307→    </mesh>
+   308→   308→  );
+   309→   309→}
+   310→   310→
+   311→   311→// ─────────────────────────────────────────────────────────────
+   312→   312→// Earth Sphere — Day / Night shader with real NASA textures
+   313→   313→// ─────────────────────────────────────────────────────────────
+   314→   314→function EarthSphere({ mode }: { mode: GeoMode }) {
+   315→   315→  const materialRef = useRef<THREE.ShaderMaterial>(null);
+   316→   316→  const [textures, setTextures] = useState<{
+   317→   317→    dayMap: THREE.Texture | null;
+   318→   318→    nightMap: THREE.Texture | null;
+   319→   319→    bumpMap: THREE.Texture | null;
+   320→   320→    specularMap: THREE.Texture | null;
+   321→   321→  }>({ dayMap: null, nightMap: null, bumpMap: null, specularMap: null });
+   322→   322→
+   323→   323→  // Load textures manually with error handling
+   324→   324→  useEffect(() => {
+   325→   325→    const loader = new THREE.TextureLoader();
+   326→   326→    const loaded: Record<string, THREE.Texture> = {};
+   327→   327→    let mounted = true;
+   328→   328→
+   329→   329→    const loadTexture = (url: string, key: string) => {
+   330→   330→      return new Promise<void>((resolve) => {
+   331→   331→        loader.load(
+   332→   332→          url,
+   333→   333→          (texture) => {
+   334→   334→            if (mounted) {
+   335→   335→              texture.anisotropy = 8;
+   336→   336→              loaded[key] = texture;
+   337→   337→              resolve();
+   338→   338→            }
+   339→   339→          },
+   340→   340→          undefined,
+   341→   341→          () => resolve() // Silently fail on error
+   342→   342→        );
+   343→   343→      });
+   344→   344→    };
+   345→   345→
+   346→   346→    Promise.all([
+   347→   347→      loadTexture(TEXTURES.dayMap, 'dayMap'),
+   348→   348→      loadTexture(TEXTURES.nightMap, 'nightMap'),
+   349→   349→      loadTexture(TEXTURES.bumpMap, 'bumpMap'),
+   350→   350→      loadTexture(TEXTURES.specularMap, 'specularMap'),
+   351→   351→    ]).then(() => {
+   352→   352→      if (mounted) {
+   353→   353→        setTextures({
+   354→   354→          dayMap: loaded.dayMap || null,
+   355→   355→          nightMap: loaded.nightMap || null,
+   356→   356→          bumpMap: loaded.bumpMap || null,
+   357→   357→          specularMap: loaded.specularMap || null,
+   358→   358→        });
+   359→   359→      }
+   360→   360→    });
+   361→   361→
+   362→   362→    return () => { mounted = false; };
+   363→   363→  }, []);
+   364→   364→
+   365→   365→  // Mode uniform update
+   366→   366→  useEffect(() => {
+   367→   367→    if (materialRef.current) {
+   368→   368→      materialRef.current.uniforms.uMode.value = mode === 'world' ? 0 : mode === 'africa' ? 1 : 2;
+   369→   369→    }
+   370→   370→  }, [mode]);
+   371→   371→
+   372→   372→  // Animate sun direction + time
+   373→   373→  useFrame((state) => {
+   374→   374→    if (materialRef.current) {
+   375→   375→      const t = state.clock.elapsedTime;
+   376→   376→      materialRef.current.uniforms.uTime.value = t;
+   377→   377→      const sunAngle = t * 0.05;
+   378→   378→      const sunDir = materialRef.current.uniforms.sunDirection.value as THREE.Vector3;
+   379→   379→      sunDir.set(Math.cos(sunAngle), 0.3, Math.sin(sunAngle)).normalize();
+   380→   380→    }
+   381→   381→  });
+   382→   382→
+   383→   383→  // Create uniforms object once - stable reference
+   384→   384→  const uniforms = useMemo(() => ({
+   385→   385→    dayMap: { value: null as THREE.Texture | null },
+   386→   386→    nightMap: { value: null as THREE.Texture | null },
+   387→   387→    bumpMap: { value: null as THREE.Texture | null },
+   388→   388→    specularMap: { value: null as THREE.Texture | null },
+   389→   389→    sunDirection: { value: new THREE.Vector3(1, 0.3, 0.5).normalize() },
+   390→   390→    uTime: { value: 0 },
+   391→   391→    uMode: { value: 0 },
+   392→   392→  }), []);
+   393→   393→
+   394→   394→  // Set textures when loaded
+   395→   395→  useEffect(() => {
+   396→   396→    // eslint-disable-next-line react-hooks/immutability
+   397→   397→    uniforms.dayMap.value = textures.dayMap;
+   398→   398→     
+   399→   399→    uniforms.nightMap.value = textures.nightMap;
+   400→   400→     
+   401→   401→    uniforms.bumpMap.value = textures.bumpMap;
+   402→   402→     
+   403→   403→    uniforms.specularMap.value = textures.specularMap;
+   404→   404→  }, [textures, uniforms]);
+   405→   405→
+   406→   406→  return (
+   407→   407→    <mesh>
+   408→   408→      <sphereGeometry args={[GLOBE_RADIUS, 64, 64]} />
+   409→   409→      <shaderMaterial
+   410→   410→        ref={materialRef}
+   411→   411→        uniforms={uniforms}
+   412→   412→        vertexShader={earthVertexShader}
+   413→   413→        fragmentShader={earthFragmentShader}
+   414→   414→      />
+   415→   415→    </mesh>
+   416→   416→  );
+   417→   417→}
+   418→   418→
+   419→   419→// ─────────────────────────────────────────────────────────────
+   420→   420→// Cloud Layer — transparent, slowly rotating independently
+   421→   421→// ─────────────────────────────────────────────────────────────
+   422→   422→function CloudLayer() {
+   423→   423→  const meshRef = useRef<THREE.Mesh>(null);
+   424→   424→  const [cloudTexture, setCloudTexture] = useState<THREE.Texture | null>(null);
+   425→   425→
+   426→   426→  useEffect(() => {
+   427→   427→    const loader = new THREE.TextureLoader();
+   428→   428→    let mounted = true;
+   429→   429→    loader.load(
+   430→   430→      TEXTURES.cloudMap,
+   431→   431→      (texture) => {
+   432→   432→        if (mounted) {
+   433→   433→          texture.colorSpace = THREE.SRGBColorSpace;
+   434→   434→          setCloudTexture(texture);
+   435→   435→        }
+   436→   436→      },
+   437→   437→      undefined,
+   438→   438→      () => {} // Silently fail
+   439→   439→    );
+   440→   440→    return () => { mounted = false; };
+   441→   441→  }, []);
+   442→   442→
+   443→   443→  useFrame((state) => {
+   444→   444→    if (meshRef.current) {
+   445→   445→      meshRef.current.rotation.y = state.clock.elapsedTime * 0.008;
+   446→   446→    }
+   447→   447→  });
+   448→   448→
+   449→   449→  if (!cloudTexture) return null;
+   450→   450→
+   451→   451→  return (
+   452→   452→    <mesh ref={meshRef}>
+   453→   453→      <sphereGeometry args={[GLOBE_RADIUS * 1.006, 64, 64]} />
+   454→   454→      <meshStandardMaterial
+   455→   455→        map={cloudTexture}
+   456→   456→        transparent
+   457→   457→        opacity={0.35}
+   458→   458→        depthWrite={false}
+   459→   459→        side={THREE.FrontSide}
+   460→   460→      />
+   461→   461→    </mesh>
+   462→   462→  );
+   463→   463→}
+   464→   464→
+   465→   465→// ─────────────────────────────────────────────────────────────
+   466→   466→// Atmosphere — Fresnel-based glow (BackSide rendering)
+   467→   467→// ─────────────────────────────────────────────────────────────
+   468→   468→function Atmosphere() {
+   469→   469→  return (
+   470→   470→    <mesh>
+   471→   471→      <sphereGeometry args={[GLOBE_RADIUS * 1.14, 48, 48]} />
+   472→   472→      <shaderMaterial
+   473→   473→        transparent
+   474→   474→        depthWrite={false}
+   475→   475→        side={THREE.BackSide}
+   476→   476→        vertexShader={atmosphereVertexShader}
+   477→   477→        fragmentShader={atmosphereFragmentShader}
+   478→   478→      />
+   479→   479→    </mesh>
+   480→   480→  );
+   481→   481→}
+   482→   482→
+   483→   483→// ─────────────────────────────────────────────────────────────
+   484→   484→// Star Field — thousands of twinkling points
+   485→   485→// ─────────────────────────────────────────────────────────────
+   486→   486→function StarField() {
+   487→   487→  const STAR_COUNT = 6000;
+   488→   488→  const materialRef = useRef<THREE.ShaderMaterial>(null);
+   489→   489→
+   490→   490→  const geometry = useMemo(() => {
+   491→   491→    const positions = new Float32Array(STAR_COUNT * 3);
+   492→   492→    const sizes = new Float32Array(STAR_COUNT);
+   493→   493→    const phases = new Float32Array(STAR_COUNT);
+   494→   494→
+   495→   495→    for (let i = 0; i < STAR_COUNT; i++) {
+   496→   496→      const theta = Math.random() * Math.PI * 2;
+   497→   497→      const phi = Math.acos(2 * Math.random() - 1);
+   498→   498→      const r = 30 + Math.random() * 70;
+   499→   499→      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+   500→   500→      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+   501→   501→      positions[i * 3 + 2] = r * Math.cos(phi);
+   502→   502→      sizes[i] = 0.4 + Math.random() * 1.6;
+   503→   503→      phases[i] = Math.random();
+   504→   504→    }
+   505→   505→
+   506→   506→    const geo = new THREE.BufferGeometry();
+   507→   507→    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+   508→   508→    geo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
+   509→   509→    geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
+   510→   510→    return geo;
+   511→   511→  }, []);
+   512→   512→
+   513→   513→  const starUniforms = useMemo(() => ({ uTime: { value: 0 } }), []);
+   514→   514→
+   515→   515→  useFrame((state) => {
+   516→   516→    if (materialRef.current) {
+   517→   517→      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+   518→   518→    }
+   519→   519→  });
+   520→   520→
+   521→   521→  return (
+   522→   522→    <points geometry={geometry}>
+   523→   523→      <shaderMaterial
+   524→   524→        ref={materialRef}
+   525→   525→        uniforms={starUniforms}
+   526→   526→        vertexShader={starVertexShader}
+   527→   527→        fragmentShader={starFragmentShader}
+   528→   528→        transparent
+   529→   529→        depthWrite={false}
+   530→   530→      />
+   531→   531→    </points>
+   532→   532→  );
+   533→   533→}
+   534→   534→
+   535→   535→// ─────────────────────────────────────────────────────────────
+   536→   536→// Country Borders — loaded from TopoJSON / GeoJSON
+   537→   537→// ─────────────────────────────────────────────────────────────
+   538→   538→interface CountryBordersProps {
+   539→   539→  hoveredCountry: string | null;
+   540→   540→  selectedCountry: string | null;
+   541→   541→  mode: GeoMode;
+   542→   542→}
+   543→   543→
+   544→   544→function CountryBorders({ hoveredCountry, selectedCountry, mode }: CountryBordersProps) {
+   545→   545→  const [geoFeatures, setGeoFeatures] = useState<GeoFeature[]>([]);
+   546→   546→  const [loaded, setLoaded] = useState(false);
+   547→   547→
+   548→   548→  // Fetch TopoJSON and convert to GeoJSON
+   549→   549→  useEffect(() => {
+   550→   550→    let cancelled = false;
+   551→   551→    fetch(GEOJSON_URL)
+   552→   552→      .then((res) => res.json())
+   553→   553→      .then((data) => {
+   554→   554→        if (cancelled) return;
+   555→   555→        try {
+   556→   556→          const topology = data as Topology;
+   557→   557→          const geoJson = feature(topology, topology.objects.countries as GeometryCollection);
+   558→   558→          const features = (geoJson as unknown as { features: GeoFeature[] }).features || [];
+   559→   559→          setGeoFeatures(features);
+   560→   560→        } catch (err) {
+   561→   561→          console.error('Failed to parse TopoJSON:', err);
+   562→   562→        }
+   563→   563→        setLoaded(true);
+   564→   564→      })
+   565→   565→      .catch((err) => {
+   566→   566→        console.error('Failed to fetch country borders:', err);
+   567→   567→        setLoaded(true);
+   568→   568→      });
+   569→   569→    return () => {
+   570→   570→      cancelled = true;
+   571→   571→    };
+   572→   572→  }, []);
+   573→   573→
+   574→   574→  // Base border geometry (all countries)
+   575→   575→  const baseGeometry = useMemo(
+   576→   576→    () => (loaded && geoFeatures.length > 0 ? createBorderGeometry(geoFeatures) : null),
+   577→   577→    [geoFeatures, loaded],
+   578→   578→  );
+   579→   579→
+   580→   580→  // Highlighted country border geometry
+   581→   581→  const highlightGeometry = useMemo(() => {
+   582→   582→    const targetName = hoveredCountry || selectedCountry;
+   583→   583→    if (!targetName || geoFeatures.length === 0) return null;
+   584→   584→
+   585→   585→    const match = geoFeatures.find((f) => {
+   586→   586→      const name = f.properties?.name;
+   587→   587→      return name && targetName.toLowerCase().includes(name.toLowerCase());
+   588→   588→    });
+   589→   589→    if (!match) return null;
+   590→   590→    return createBorderGeometry([match]);
+   591→   591→  }, [geoFeatures, hoveredCountry, selectedCountry]);
+   592→   592→
+   593→   593→  // Determine border opacity based on mode
+   594→   594→  const borderOpacity = mode === 'drc' ? 0.06 : mode === 'africa' ? 0.12 : 0.15;
+   595→   595→
+   596→   596→  if (!baseGeometry) return null;
+   597→   597→
+   598→   598→  return (
+   599→   599→    <group>
+   600→   600→      {/* All country borders */}
+   601→   601→      <lineSegments geometry={baseGeometry} renderOrder={1}>
+   602→   602→        <lineBasicMaterial color="#00f5ff" transparent opacity={borderOpacity} depthWrite={false} />
+   603→   603→      </lineSegments>
+   604→   604→
+   605→   605→      {/* Highlighted / selected country border */}
+   606→   606→      {highlightGeometry && (
+   607→   607→        <lineSegments geometry={highlightGeometry} renderOrder={2}>
+   608→   608→          <lineBasicMaterial
+   609→   609→            color={selectedCountry ? '#10b981' : '#00f5ff'}
+   610→   610→            transparent
+   611→   611→            opacity={selectedCountry ? 0.7 : 0.5}
+   612→   612→            depthWrite={false}
+   613→   613→          />
+   614→   614→        </lineSegments>
+   615→   615→      )}
+   616→   616→    </group>
+   617→   617→  );
+   618→   618→}
+   619→   619→
+   620→   620→// ─────────────────────────────────────────────────────────────
+   621→   621→// Country Markers — interactive dots at country capitals
+   622→   622→// ─────────────────────────────────────────────────────────────
+   623→   623→interface CountryMarkersProps {
+   624→   624→  countries: CountryData[];
+   625→   625→  onCountryClick: (c: CountryData) => void;
+   626→   626→  onHover: (name: string | null) => void;
+   627→   627→  selectedCountry: string | null;
+   628→   628→  mode: GeoMode;
+   629→   629→}
+   630→   630→
+   631→   631→function CountryMarkers({ countries, onCountryClick, onHover, selectedCountry, mode }: CountryMarkersProps) {
+   632→   632→  const markers = useMemo(() => {
+   633→   633→    return countries.map((country) => {
+   634→   634→      const pos = latLngToVector3(country.coords[0], country.coords[1], GLOBE_RADIUS * 1.012);
+   635→   635→      const isDRC = country.name === 'Democratic Republic of Congo';
+   636→   636→      const isAfrican = AFRICAN_COUNTRY_NAMES.has(country.name);
+   637→   637→      const isVisible = mode === 'world' || isAfrican;
+   638→   638→      return { country, pos, isDRC, isAfrican, isVisible };
+   639→   639→    });
+   640→   640→  }, [countries, mode]);
+   641→   641→
+   642→   642→  return (
+   643→   643→    <group>
+   644→   644→      {markers.map(({ country, pos, isDRC, isAfrican, isVisible }) => (
+   645→   645→        <CountryMarkerDot
+   646→   646→          key={country.name}
+   647→   647→          country={country}
+   648→   648→          position={pos}
+   649→   649→          isDRC={isDRC}
+   650→   650→          isAfrican={isAfrican}
+   651→   651→          isVisible={isVisible}
+   652→   652→          isSelected={selectedCountry === country.name}
+   653→   653→          onClick={onCountryClick}
+   654→   654→          onHover={onHover}
+   655→   655→        />
+   656→   656→      ))}
+   657→   657→    </group>
+   658→   658→  );
+   659→   659→}
+   660→   660→
+   661→   661→interface CountryMarkerDotProps {
+   662→   662→  country: CountryData;
+   663→   663→  position: THREE.Vector3;
+   664→   664→  isDRC: boolean;
+   665→   665→  isAfrican: boolean;
+   666→   666→  isVisible: boolean;
+   667→   667→  isSelected: boolean;
+   668→   668→  onClick: (c: CountryData) => void;
+   669→   669→  onHover: (name: string | null) => void;
+   670→   670→}
+   671→   671→
+   672→   672→function CountryMarkerDot({
+   673→   673→  country,
+   674→   674→  position,
+   675→   675→  isDRC,
+   676→   676→  isAfrican,
+   677→   677→  isVisible,
+   678→   678→  isSelected,
+   679→   679→  onClick,
+   680→   680→  onHover,
+   681→   681→}: CountryMarkerDotProps) {
+   682→   682→  const [hovered, setHovered] = useState(false);
+   683→   683→  const ringRef = useRef<THREE.Mesh>(null);
+   684→   684→
+   685→   685→  // Size depends on importance
+   686→   686→  const markerSize = isDRC ? 0.045 : isAfrican ? 0.03 : 0.02;
+   687→   687→  const color = isDRC ? '#10b981' : isAfrican ? '#00f5ff' : '#8b5cf6';
+   688→   688→
+   689→   689→  // Pulse animation for DRC
+   690→   690→  useFrame((state) => {
+   691→   691→    if (ringRef.current && isDRC) {
+   692→   692→      const pulse = Math.sin(state.clock.elapsedTime * 2) * 0.008 + 0.05;
+   693→   693→      ringRef.current.scale.setScalar(1 + pulse / 0.05);
+   694→   694→      (ringRef.current.material as THREE.MeshBasicMaterial).opacity =
+   695→   695→        0.3 + Math.sin(state.clock.elapsedTime * 2) * 0.15;
+   696→   696→    }
+   697→   697→    if (ringRef.current && isSelected) {
+   698→   698→      const pulse = Math.sin(state.clock.elapsedTime * 3) * 0.01 + 0.06;
+   699→   699→      ringRef.current.scale.setScalar(1 + pulse / 0.06);
+   700→   700→    }
+   701→   701→  });
+   702→   702→
+   703→   703→  if (!isVisible) return null;
+   704→   704→
+   705→   705→  return (
+   706→   706→    <group position={position}>
+   707→   707→      {/* Marker sphere */}
+   708→   708→      <mesh
+   709→   709→        onClick={(e) => {
+   710→   710→          e.stopPropagation();
+   711→   711→          onClick(country);
+   712→   712→        }}
+   713→   713→        onPointerOver={(e) => {
+   714→   714→          e.stopPropagation();
+   715→   715→          setHovered(true);
+   716→   716→          onHover(country.name);
+   717→   717→          document.body.style.cursor = 'pointer';
+   718→   718→        }}
+   719→   719→        onPointerOut={() => {
+   720→   720→          setHovered(false);
+   721→   721→          onHover(null);
+   722→   722→          document.body.style.cursor = 'auto';
+   723→   723→        }}
+   724→   724→      >
+   725→   725→        <sphereGeometry args={[hovered ? markerSize * 1.3 : markerSize, 16, 16]} />
+   726→   726→        <meshBasicMaterial
+   727→   727→          color={hovered || isSelected ? '#ffffff' : color}
+   728→   728→          transparent
+   729→   729→          opacity={hovered ? 1 : 0.9}
+   730→   730→        />
+   731→   731→      </mesh>
+   732→   732→
+   733→   733→      {/* Pulse ring */}
+   734→   734→      <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
+   735→   735→        <ringGeometry args={[markerSize * 1.5, markerSize * 2.2, 32]} />
+   736→   736→        <meshBasicMaterial
+   737→   737→          color={color}
+   738→   738→          transparent
+   739→   739→          opacity={isDRC ? 0.4 : isSelected ? 0.35 : 0.2}
+   740→   740→          side={THREE.DoubleSide}
+   741→   741→          depthWrite={false}
+   742→   742→        />
+   743→   743→      </mesh>
+   744→   744→
+   745→   745→      {/* Hover label */}
+   746→   746→      {hovered && (
+   747→   747→        <Html distanceFactor={8} position={[0, markerSize * 3, 0]} center>
+   748→   748→          <div
+   749→   749→            style={{
+   750→   750→              background: 'rgba(5,5,16,0.85)',
+   751→   751→              border: `1px solid ${color}`,
+   752→   752→              borderRadius: 6,
+   753→   753→              padding: '3px 8px',
+   754→   754→              color: '#fff',
+   755→   755→              fontSize: 11,
+   756→   756→              fontFamily: 'monospace',
+   757→   757→              whiteSpace: 'nowrap',
+   758→   758→              pointerEvents: 'none',
+   759→   759→              boxShadow: `0 0 8px ${color}66`,
+   760→   760→            }}
+   761→   761→          >
+   762→   762→            {country.name}
+   763→   763→          </div>
+   764→   764→        </Html>
+   765→   765→      )}
+   766→   766→    </group>
+   767→   767→  );
+   768→   768→}
+   769→   769→
+   770→   770→// ─────────────────────────────────────────────────────────────
+   771→   771→// Province Markers — DRC province markers with connections
+   772→   772→// ─────────────────────────────────────────────────────────────
+   773→   773→interface ProvinceMarkersProps {
+   774→   774→  provinces: DRCProvince[];
+   775→   775→  onProvinceClick: (p: DRCProvince) => void;
+   776→   776→  selectedProvince: string | null;
+   777→   777→}
+   778→   778→
+   779→   779→function ProvinceMarkers({ provinces, onProvinceClick, selectedProvince }: ProvinceMarkersProps) {
+   780→   780→  // Compute connections between nearby provinces
+   781→   781→  const connections = useMemo(() => {
+   782→   782→    const result: [number, number][] = [];
+   783→   783→    for (let i = 0; i < provinces.length; i++) {
+   784→   784→      for (let j = i + 1; j < provinces.length; j++) {
+   785→   785→        const dlat = provinces[i].coords[0] - provinces[j].coords[0];
+   786→   786→        const dlng = provinces[i].coords[1] - provinces[j].coords[1];
+   787→   787→        const dist = Math.sqrt(dlat * dlat + dlng * dlng);
+   788→   788→        if (dist < 5) result.push([i, j]);
+   789→   789→      }
+   790→   790→    }
+   791→   791→    return result;
+   792→   792→  }, [provinces]);
+   793→   793→
+   794→   794→  // Connection lines geometry
+   795→   795→  const connectionGeometry = useMemo(() => {
+   796→   796→    const positions: number[] = [];
+   797→   797→    connections.forEach(([i, j]) => {
+   798→   798→      const p1 = latLngToVector3(provinces[i].coords[0], provinces[i].coords[1], GLOBE_RADIUS * 1.008);
+   799→   799→      const p2 = latLngToVector3(provinces[j].coords[0], provinces[j].coords[1], GLOBE_RADIUS * 1.008);
+   800→   800→      positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+   801→   801→    });
+   802→   802→    const geo = new THREE.BufferGeometry();
+   803→   803→    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+   804→   804→    return geo;
+   805→   805→  }, [provinces, connections]);
+   806→   806→
+   807→   807→  return (
+   808→   808→    <group>
+   809→   809→      {/* Province connection lines */}
+   810→   810→      <lineSegments geometry={connectionGeometry}>
+   811→   811→        <lineBasicMaterial color="#10b981" transparent opacity={0.12} depthWrite={false} />
+   812→   812→      </lineSegments>
+   813→   813→
+   814→   814→      {/* Province markers */}
+   815→   815→      {provinces.map((province) => (
+   816→   816→        <ProvinceMarkerDot
+   817→   817→          key={province.id}
+   818→   818→          province={province}
+   819→   819→          isSelected={selectedProvince === province.name}
+   820→   820→          onClick={onProvinceClick}
+   821→   821→        />
+   822→   822→      ))}
+   823→   823→    </group>
+   824→   824→  );
+   825→   825→}
+   826→   826→
+   827→   827→interface ProvinceMarkerDotProps {
+   828→   828→  province: DRCProvince;
+   829→   829→  isSelected: boolean;
+   830→   830→  onClick: (p: DRCProvince) => void;
+   831→   831→}
+   832→   832→
+   833→   833→function ProvinceMarkerDot({ province, isSelected, onClick }: ProvinceMarkerDotProps) {
+   834→   834→  const [hovered, setHovered] = useState(false);
+   835→   835→  const ringRef = useRef<THREE.Mesh>(null);
+   836→   836→  const pos = latLngToVector3(province.coords[0], province.coords[1], GLOBE_RADIUS * 1.012);
+   837→   837→
+   838→   838→  useFrame((state) => {
+   839→   839→    if (ringRef.current && isSelected) {
+   840→   840→      const pulse = Math.sin(state.clock.elapsedTime * 3) * 0.008 + 0.035;
+   841→   841→      ringRef.current.scale.setScalar(1 + pulse / 0.035);
+   842→   842→    }
+   843→   843→  });
+   844→   844→
+   845→   845→  return (
+   846→   846→    <group position={pos}>
+   847→   847→      <mesh
+   848→   848→        onClick={(e) => {
+   849→   849→          e.stopPropagation();
+   850→   850→          onClick(province);
+   851→   851→        }}
+   852→   852→        onPointerOver={(e) => {
+   853→   853→          e.stopPropagation();
+   854→   854→          setHovered(true);
+   855→   855→          document.body.style.cursor = 'pointer';
+   856→   856→        }}
+   857→   857→        onPointerOut={() => {
+   858→   858→          setHovered(false);
+   859→   859→          document.body.style.cursor = 'auto';
+   860→   860→        }}
+   861→   861→      >
+   862→   862→        <sphereGeometry args={[hovered ? 0.038 : 0.028, 16, 16]} />
+   863→   863→        <meshBasicMaterial
+   864→   864→          color={hovered || isSelected ? '#ffffff' : '#10b981'}
+   865→   865→          transparent
+   866→   866→          opacity={0.9}
+   867→   867→        />
+   868→   868→      </mesh>
+   869→   869→
+   870→   870→      <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
+   871→   871→        <ringGeometry args={[0.035, 0.055, 32]} />
+   872→   872→        <meshBasicMaterial
+   873→   873→          color="#10b981"
+   874→   874→          transparent
+   875→   875→          opacity={isSelected ? 0.4 : 0.2}
+   876→   876→          side={THREE.DoubleSide}
+   877→   877→          depthWrite={false}
+   878→   878→        />
+   879→   879→      </mesh>
+   880→   880→
+   881→   881→      {hovered && (
+   882→   882→        <Html distanceFactor={6} position={[0, 0.08, 0]} center>
+   883→   883→          <div
+   884→   884→            style={{
+   885→   885→              background: 'rgba(5,5,16,0.85)',
+   886→   886→              border: '1px solid #10b981',
+   887→   887→              borderRadius: 6,
+   888→   888→              padding: '3px 8px',
+   889→   889→              color: '#fff',
+   890→   890→              fontSize: 10,
+   891→   891→              fontFamily: 'monospace',
+   892→   892→              whiteSpace: 'nowrap',
+   893→   893→              pointerEvents: 'none',
+   894→   894→              boxShadow: '0 0 8px #10b98166',
+   895→   895→            }}
+   896→   896→          >
+   897→   897→            {province.name}
+   898→   898→          </div>
+   899→   899→        </Html>
+   900→   900→      )}
+   901→   901→    </group>
+   902→   902→  );
+   903→   903→}
+   904→   904→
+   905→   905→// ─────────────────────────────────────────────────────────────
+   906→   906→// Network Routes — animated arc connections with energy pulses
+   907→   907→// ─────────────────────────────────────────────────────────────
+   908→   908→interface NetworkRoutesProps {
+   909→   909→  nodes: Globe3DProps['networkNodes'];
+   910→   910→  visible: boolean;
+   911→   911→}
+   912→   912→
+   913→   913→interface ArcData {
+   914→   914→  points: THREE.Vector3[];
+   915→   915→  curve: THREE.CatmullRomCurve3;
+   916→   916→  color: string;
+   917→   917→  isActive: boolean;
+   918→   918→}
+   919→   919→
+   920→   920→function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
+   921→   921→  const groupRef = useRef<THREE.Group>(null);
+   922→   922→  const pulseGroupRef = useRef<THREE.Group>(null);
+   923→   923→
+   924→   924→  // Compute arcs
+   925→   925→  const arcsData = useMemo(() => {
+   926→   926→    if (!visible) return [];
+   927→   927→
+   928→   928→    const result: ArcData[] = [];
+   929→   929→    NETWORK_CONNECTIONS.forEach(([i, j]) => {
+   930→   930→      if (i >= nodes.length || j >= nodes.length) return;
+   931→   931→      const startNode = nodes[i];
+   932→   932→      const endNode = nodes[j];
+   933→   933→
+   934→   934→      const points = createArcPoints(
+   935→   935→        startNode.coords[0], startNode.coords[1],
+   936→   936→        endNode.coords[0], endNode.coords[1],
+   937→   937→      );
+   938→   938→
+   939→   939→      const curve = new THREE.CatmullRomCurve3(points);
+   940→   940→      const bothActive = startNode.type === 'active' && endNode.type === 'active';
+   941→   941→      const anyExpanding = startNode.type === 'expanding' || endNode.type === 'expanding';
+   942→   942→
+   943→   943→      let color = '#8b5cf6'; // violet for target-target
+   944→   944→      if (bothActive) color = '#00f5ff'; // cyan for active-active
+   945→   945→      else if (anyExpanding) color = '#10b981'; // emerald for expanding
+   946→   946→
+   947→   947→      result.push({ points, curve, color, isActive: bothActive });
+   948→   948→    });
+   949→   949→    return result;
+   950→   950→  }, [nodes, visible]);
+   951→   951→
+   952→   952→  // Create line objects for arcs
+   953→   953→  useEffect(() => {
+   954→   954→    if (!groupRef.current) return;
+   955→   955→
+   956→   956→    // Clear existing lines
+   957→   957→    while (groupRef.current.children.length > 0) {
+   958→   958→      const child = groupRef.current.children[0] as THREE.Line;
+   959→   959→      groupRef.current.remove(child);
+   960→   960→      child.geometry?.dispose();
+   961→   961→      (child.material as THREE.Material)?.dispose();
+   962→   962→    }
+   963→   963→
+   964→   964→    // Add arc lines
+   965→   965→    arcsData.forEach((arc) => {
+   966→   966→      const geo = new THREE.BufferGeometry().setFromPoints(arc.points);
+   967→   967→      const mat = new THREE.LineBasicMaterial({
+   968→   968→        color: arc.color,
+   969→   969→        transparent: true,
+   970→   970→        opacity: arc.isActive ? 0.4 : 0.2,
+   971→   971→        depthWrite: false,
+   972→   972→      });
+   973→   973→      const line = new THREE.Line(geo, mat);
+   974→   974→      groupRef.current!.add(line);
+   975→   975→    });
+   976→   976→  }, [arcsData]);
+   977→   977→
+   978→   978→  // Create energy pulse spheres
+   979→   979→  const pulseData = useMemo(() => {
+   980→   980→    if (!visible) return [];
+   981→   981→    const pulses: { curve: THREE.CatmullRomCurve3; progress: number; speed: number; color: string }[] = [];
+   982→   982→    arcsData.forEach((arc) => {
+   983→   983→      const count = arc.isActive ? 2 : 1;
+   984→   984→      for (let i = 0; i < count; i++) {
+   985→   985→        pulses.push({
+   986→   986→          curve: arc.curve,
+   987→   987→          progress: Math.random(),
+   988→   988→          speed: 0.08 + Math.random() * 0.12,
+   989→   989→          color: arc.color,
+   990→   990→        });
+   991→   991→      }
+   992→   992→    });
+   993→   993→    return pulses;
+   994→   994→  }, [arcsData, visible]);
+   995→   995→
+   996→   996→  // Animate pulses
+   997→   997→  useFrame((_, delta) => {
+   998→   998→    if (!pulseGroupRef.current) return;
+   999→   999→    pulseGroupRef.current.children.forEach((child, i) => {
+  1000→  1000→      if (i >= pulseData.length) return;
+  1001→  1001→      const pd = pulseData[i];
+  1002→  1002→      pd.progress = (pd.progress + delta * pd.speed) % 1;
+  1003→  1003→      const point = pd.curve.getPointAt(pd.progress);
+  1004→  1004→      child.position.copy(point);
+  1005→  1005→    });
+  1006→  1006→  });
+  1007→  1007→
+  1008→  1008→  // Network node markers
+  1009→  1009→  const nodeMarkers = useMemo(() => {
+  1010→  1010→    return nodes.map((node) => {
+  1011→  1011→      const pos = latLngToVector3(node.coords[0], node.coords[1], GLOBE_RADIUS * 1.015);
+  1012→  1012→      const size = node.type === 'active' ? 0.04 : node.type === 'expanding' ? 0.03 : 0.02;
+  1013→  1013→      const color = node.type === 'active' ? '#00f5ff' : node.type === 'expanding' ? '#8b5cf6' : '#10b981';
+  1014→  1014→      return { pos, size, color, name: node.name, type: node.type };
+  1015→  1015→    });
+  1016→  1016→  }, [nodes]);
+  1017→  1017→
+  1018→  1018→  if (!visible) return null;
+  1019→  1019→
+  1020→  1020→  return (
+  1021→  1021→    <group>
+  1022→  1022→      {/* Arc lines */}
+  1023→  1023→      <group ref={groupRef} />
+  1024→  1024→
+  1025→  1025→      {/* Energy pulses traveling along arcs */}
+  1026→  1026→      <group ref={pulseGroupRef}>
+  1027→  1027→        {pulseData.map((pd, i) => (
+  1028→  1028→          <mesh key={i}>
+  1029→  1029→            <sphereGeometry args={[0.012, 8, 8]} />
+  1030→  1030→            <meshBasicMaterial color={pd.color} transparent opacity={0.85} />
+  1031→  1031→          </mesh>
+  1032→  1032→        ))}
+  1033→  1033→      </group>
+  1034→  1034→
+  1035→  1035→      {/* Node markers with pulse rings for active hubs */}
+  1036→  1036→      {nodeMarkers.map((m, i) => (
+  1037→  1037→        <NetworkNodeMarker key={i} position={m.pos} size={m.size} color={m.color} name={m.name} type={m.type} />
+  1038→  1038→      ))}
+  1039→  1039→    </group>
+  1040→  1040→  );
+  1041→  1041→}
+  1042→  1042→
+  1043→  1043→function NetworkNodeMarker({
+  1044→  1044→  position,
+  1045→  1045→  size,
+  1046→  1046→  color,
+  1047→  1047→  name,
+  1048→  1048→  type,
+  1049→  1049→}: {
+  1050→  1050→  position: THREE.Vector3;
+  1051→  1051→  size: number;
+  1052→  1052→  color: string;
+  1053→  1053→  name: string;
+  1054→  1054→  type: string;
+  1055→  1055→}) {
+  1056→  1056→  const ringRef = useRef<THREE.Mesh>(null);
+  1057→  1057→  const [hovered, setHovered] = useState(false);
+  1058→  1058→
+  1059→  1059→  useFrame((state) => {
+  1060→  1060→    if (ringRef.current && type === 'active') {
+  1061→  1061→      const pulse = Math.sin(state.clock.elapsedTime * 2.5) * 0.3 + 0.7;
+  1062→  1062→      (ringRef.current.material as THREE.MeshBasicMaterial).opacity = 0.15 + pulse * 0.2;
+  1063→  1063→      ringRef.current.scale.setScalar(0.8 + pulse * 0.4);
+  1064→  1064→    }
+  1065→  1065→  });
+  1066→  1066→
+  1067→  1067→  return (
+  1068→  1068→    <group position={position}>
+  1069→  1069→      <mesh
+  1070→  1070→        onPointerOver={(e) => {
+  1071→  1071→          e.stopPropagation();
+  1072→  1072→          setHovered(true);
+  1073→  1073→        }}
+  1074→  1074→        onPointerOut={() => setHovered(false)}
+  1075→  1075→      >
+  1076→  1076→        <sphereGeometry args={[hovered ? size * 1.3 : size, 16, 16]} />
+  1077→  1077→        <meshBasicMaterial color={hovered ? '#ffffff' : color} transparent opacity={0.9} />
+  1078→  1078→      </mesh>
+  1079→  1079→
+  1080→  1080→      {type === 'active' && (
+  1081→  1081→        <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
+  1082→  1082→          <ringGeometry args={[size * 2, size * 3, 32]} />
+  1083→  1083→          <meshBasicMaterial
+  1084→  1084→            color={color}
+  1085→  1085→            transparent
+  1086→  1086→            opacity={0.25}
+  1087→  1087→            side={THREE.DoubleSide}
+  1088→  1088→            depthWrite={false}
+  1089→  1089→          />
+  1090→  1090→        </mesh>
+  1091→  1091→      )}
+  1092→  1092→
+  1093→  1093→      {hovered && (
+  1094→  1094→        <Html distanceFactor={8} position={[0, size * 4, 0]} center>
+  1095→  1095→          <div
+  1096→  1096→            style={{
+  1097→  1097→              background: 'rgba(5,5,16,0.85)',
+  1098→  1098→              border: `1px solid ${color}`,
+  1099→  1099→              borderRadius: 6,
+  1100→  1100→              padding: '3px 8px',
+  1101→  1101→              color: '#fff',
+  1102→  1102→              fontSize: 10,
+  1103→  1103→              fontFamily: 'monospace',
+  1104→  1104→              whiteSpace: 'nowrap',
+  1105→  1105→              pointerEvents: 'none',
+  1106→  1106→              boxShadow: `0 0 8px ${color}66`,
+  1107→  1107→            }}
+  1108→  1108→          >
+  1109→  1109→            {name}
+  1110→  1110→          </div>
+  1111→  1111→        </Html>
+  1112→  1112→      )}
+  1113→  1113→    </group>
+  1114→  1114→  );
+  1115→  1115→}
+  1116→  1116→
+  1117→  1117→// ─────────────────────────────────────────────────────────────
+  1118→  1118→// Camera Controller — smooth cinematic transitions
+  1119→  1119→// ─────────────────────────────────────────────────────────────
+  1120→  1120→interface CameraControllerProps {
+  1121→  1121→  focusCoords: [number, number] | null;
+  1122→  1122→  mode: GeoMode;
+  1123→  1123→}
+  1124→  1124→
+  1125→  1125→function CameraController({ focusCoords, mode }: CameraControllerProps) {
+  1126→  1126→  const { camera } = useThree();
+  1127→  1127→  const targetPos = useRef(new THREE.Vector3(0, 0, 5));
+  1128→  1128→  const isTransitioning = useRef(false);
+  1129→  1129→
+  1130→  1130→  useEffect(() => {
+  1131→  1131→    if (focusCoords) {
+  1132→  1132→      const surfacePoint = latLngToVector3(focusCoords[0], focusCoords[1], GLOBE_RADIUS);
+  1133→  1133→      const direction = surfacePoint.clone().normalize();
+  1134→  1134→      let distance: number;
+  1135→  1135→      if (mode === 'drc') distance = 1.2;
+  1136→  1136→      else if (mode === 'africa') distance = 2.0;
+  1137→  1137→      else distance = 3.0;
+  1138→  1138→      targetPos.current.copy(direction.multiplyScalar(GLOBE_RADIUS + distance));
+  1139→  1139→      isTransitioning.current = true;
+  1140→  1140→    } else {
+  1141→  1141→      // Default position based on mode
+  1142→  1142→      if (mode === 'drc') targetPos.current.set(0, 0, 3.5);
+  1143→  1143→      else if (mode === 'africa') targetPos.current.set(0, 0, 4.2);
+  1144→  1144→      else targetPos.current.set(0, 0, 5);
+  1145→  1145→      isTransitioning.current = true;
+  1146→  1146→    }
+  1147→  1147→  }, [focusCoords, mode]);
+  1148→  1148→
+  1149→  1149→  useFrame(() => {
+  1150→  1150→    if (isTransitioning.current) {
+  1151→  1151→      camera.position.lerp(targetPos.current, 0.025);
+  1152→  1152→      if (camera.position.distanceTo(targetPos.current) < 0.01) {
+  1153→  1153→        isTransitioning.current = false;
+  1154→  1154→      }
+  1155→  1155→    }
+  1156→  1156→    camera.lookAt(0, 0, 0);
+  1157→  1157→  });
+  1158→  1158→
+  1159→  1159→  return null;
+  1160→  1160→}
+  1161→  1161→
+  1162→  1162→// ─────────────────────────────────────────────────────────────
+  1163→  1163→// Lights — ambient + directional sun
+  1164→  1164→// ─────────────────────────────────────────────────────────────
+  1165→  1165→function Lights() {
+  1166→  1166→  const dirLightRef = useRef<THREE.DirectionalLight>(null);
+  1167→  1167→
+  1168→  1168→  useFrame((state) => {
+  1169→  1169→    if (dirLightRef.current) {
+  1170→  1170→      const t = state.clock.elapsedTime * 0.05;
+  1171→  1171→      dirLightRef.current.position.set(Math.cos(t) * 5, 3, Math.sin(t) * 5);
+  1172→  1172→    }
+  1173→  1173→  });
+  1174→  1174→
+  1175→  1175→  return (
+  1176→  1176→    <>
+  1177→  1177→      <ambientLight intensity={0.08} />
+  1178→  1178→      <directionalLight ref={dirLightRef} intensity={1.5} color="#ffeedd" />
+  1179→  1179→      <pointLight position={[-5, -3, -5]} intensity={0.15} color="#8b5cf6" />
+  1180→  1180→    </>
+  1181→  1181→  );
+  1182→  1182→}
+  1183→  1183→
+  1184→  1184→// ─────────────────────────────────────────────────────────────
+  1185→  1185→// Scene Content — orchestrates all 3D elements inside Canvas
+  1186→  1186→// ─────────────────────────────────────────────────────────────
+  1187→  1187→function SceneContent({
+  1188→  1188→  mode,
+  1189→  1189→  focusCoords,
+  1190→  1190→  countries,
+  1191→  1191→  provinces,
+  1192→  1192→  networkNodes: netNodes,
+  1193→  1193→  onCountryClick,
+  1194→  1194→  onProvinceClick,
+  1195→  1195→  showNetwork,
+  1196→  1196→}: Globe3DProps) {
+  1197→  1197→  const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
+  1198→  1198→  const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
+  1199→  1199→  const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
+  1200→  1200→
+  1201→  1201→  // Track selected country/province from click
+  1202→  1202→  const handleCountryClick = useCallback(
+  1203→  1203→    (country: CountryData) => {
+  1204→  1204→      setSelectedCountry(country.name);
+  1205→  1205→      setSelectedProvince(null);
+  1206→  1206→      onCountryClick(country);
+  1207→  1207→    },
+  1208→  1208→    [onCountryClick],
+  1209→  1209→  );
+  1210→  1210→
+  1211→  1211→  const handleProvinceClick = useCallback(
+  1212→  1212→    (province: DRCProvince) => {
+  1213→  1213→      setSelectedProvince(province.name);
+  1214→  1214→      onProvinceClick(province);
+  1215→  1215→    },
+  1216→  1216→    [onProvinceClick],
+  1217→  1217→  );
+  1218→  1218→
+  1219→  1219→  return (
+  1220→  1220→    <>
+  1221→  1221→      <Lights />
+  1222→  1222→
+  1223→  1223→      {/* Earth — wrapped in Suspense for texture loading */}
+  1224→  1224→      <Suspense fallback={<FallbackSphere />}>
+  1225→  1225→        <EarthSphere mode={mode} />
+  1226→  1226→      </Suspense>
+  1227→  1227→
+  1228→  1228→      <Suspense fallback={null}>
+  1229→  1229→        <CloudLayer />
+  1230→  1230→      </Suspense>
+  1231→  1231→
+  1232→  1232→      <Atmosphere />
+  1233→  1233→      <StarField />
+  1234→  1234→
+  1235→  1235→      <CountryBorders
+  1236→  1236→        hoveredCountry={hoveredCountry}
+  1237→  1237→        selectedCountry={selectedCountry}
+  1238→  1238→        mode={mode}
+  1239→  1239→      />
+  1240→  1240→
+  1241→  1241→      <CountryMarkers
+  1242→  1242→        countries={countries}
+  1243→  1243→        onCountryClick={handleCountryClick}
+  1244→  1244→        onHover={setHoveredCountry}
+  1245→  1245→        selectedCountry={selectedCountry}
+  1246→  1246→        mode={mode}
+  1247→  1247→      />
+  1248→  1248→
+  1249→  1249→      {mode === 'drc' && provinces.length > 0 && (
+  1250→  1250→        <ProvinceMarkers
+  1251→  1251→          provinces={provinces}
+  1252→  1252→          onProvinceClick={handleProvinceClick}
+  1253→  1253→          selectedProvince={selectedProvince}
+  1254→  1254→        />
+  1255→  1255→      )}
+  1256→  1256→
+  1257→  1257→      {showNetwork && <NetworkRoutes nodes={netNodes} visible={showNetwork} />}
+  1258→  1258→
+  1259→  1259→      <CameraController focusCoords={focusCoords} mode={mode} />
+  1260→  1260→
+  1261→  1261→      <OrbitControls
+  1262→  1262→        enablePan={false}
+  1263→  1263→        enableZoom
+  1264→  1264→        minDistance={2.5}
+  1265→  1265→        maxDistance={10}
+  1266→  1266→        rotateSpeed={0.5}
+  1267→  1267→        zoomSpeed={0.8}
+  1268→  1268→        autoRotate
+  1269→  1269→        autoRotateSpeed={0.3}
+  1270→  1270→        enableDamping
+  1271→  1271→        dampingFactor={0.05}
+  1272→  1272→      />
+  1273→  1273→    </>
+  1274→  1274→  );
+  1275→  1275→}
+  1276→  1276→
+  1277→  1277→// ─────────────────────────────────────────────────────────────
+  1278→  1278→// Globe3D — Default export, renders the Canvas
+  1279→  1279→// ─────────────────────────────────────────────────────────────
+  1280→  1280→export default function Globe3D(props: Globe3DProps) {
+  1281→  1281→  return (
+  1282→  1282→    <Canvas
+  1283→  1283→      camera={{ position: [0, 0, 5], fov: 45 }}
+  1284→  1284→      style={{ position: 'absolute', inset: 0 }}
+  1285→  1285→      gl={{ antialias: true, alpha: true }}
+  1286→  1286→    >
+  1287→  1287→      <SceneContent {...props} />
+  1288→  1288→    </Canvas>
+  1289→  1289→  );
+  1290→  1290→}
+  1291→  1291→

@@ -1,0 +1,704 @@
+     1→'use client';
+     2→
+     3→import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+     4→import { motion, AnimatePresence } from 'framer-motion';
+     5→import { Language, t } from '@/lib/i18n';
+     6→import {
+     7→  worldCountries, africanCountries, drcProvinces, competencyData, networkNodes,
+     8→  CountryData, DRCProvince
+     9→} from '@/lib/geoData';
+    10→import {
+    11→  X, Search, Globe2, MapPin, BarChart3, Cpu, Zap, ChevronRight,
+    12→  ArrowLeft, TrendingUp, Activity, Target, Radio, ChevronDown,
+    13→  Layers, Building2, Users, Wifi, Rocket, Shield, Monitor,
+    14→  Smartphone, Cloud, Database, Lock, CircuitBoard, Maximize2
+    15→} from 'lucide-react';
+    16→import dynamic from 'next/dynamic';
+    17→
+    18→const Globe3D = dynamic(() => import('./Globe3D'), { ssr: false });
+    19→
+    20→// ─────────────────────────────────────────────────────────────
+    21→// Types
+    22→// ─────────────────────────────────────────────────────────────
+    23→type GeoMode = 'world' | 'africa' | 'drc';
+    24→type ZoomLevel = 'planet' | 'continent' | 'country' | 'province' | 'city' | 'detail';
+    25→
+    26→interface GeoSphereSystemProps {
+    27→  lang: Language;
+    28→  onBack: () => void;
+    29→}
+    30→
+    31→interface SearchResult {
+    32→  name: string;
+    33→  type: 'country' | 'province' | 'capital' | 'city';
+    34→  coords: [number, number];
+    35→  data: CountryData | DRCProvince;
+    36→  emoji?: string;
+    37→}
+    38→
+    39→// ─────────────────────────────────────────────────────────────
+    40→// Deep Zoom Level Labels
+    41→// ─────────────────────────────────────────────────────────────
+    42→const zoomLevelLabels: Record<ZoomLevel, string> = {
+    43→  planet: 'Level 1 — Planet Earth',
+    44→  continent: 'Level 2 — Continents',
+    45→  country: 'Level 3 — Countries',
+    46→  province: 'Level 4 — Provinces',
+    47→  city: 'Level 5 — Major Cities',
+    48→  detail: 'Level 6 — Detail View',
+    49→};
+    50→
+    51→// ─────────────────────────────────────────────────────────────
+    52→// HenoBuild network cities for search
+    53→// ─────────────────────────────────────────────────────────────
+    54→const HENOBUILD_CITIES: { name: string; country: string; coords: [number, number]; type: 'active' | 'expanding' | 'target' }[] = [
+    55→  { name: 'Kinshasa', country: 'DRC', coords: [-4.4419, 15.2663], type: 'active' },
+    56→  { name: 'Lubumbashi', country: 'DRC', coords: [-11.6600, 27.4800], type: 'active' },
+    57→  { name: 'Goma', country: 'DRC', coords: [-1.6833, 29.2333], type: 'active' },
+    58→  { name: 'Nairobi', country: 'Kenya', coords: [-1.2921, 36.8219], type: 'expanding' },
+    59→  { name: 'Lagos', country: 'Nigeria', coords: [6.5244, 3.3792], type: 'expanding' },
+    60→  { name: 'Johannesburg', country: 'South Africa', coords: [-26.2041, 28.0473], type: 'expanding' },
+    61→  { name: 'Kigali', country: 'Rwanda', coords: [-1.9403, 29.8739], type: 'expanding' },
+    62→  { name: 'Paris', country: 'France', coords: [48.8566, 2.3522], type: 'target' },
+    63→  { name: 'London', country: 'UK', coords: [51.5074, -0.1278], type: 'target' },
+    64→  { name: 'New York', country: 'USA', coords: [40.7128, -74.0060], type: 'target' },
+    65→  { name: 'Dubai', country: 'UAE', coords: [25.2048, 55.2708], type: 'target' },
+    66→  { name: 'Tokyo', country: 'Japan', coords: [35.6762, 139.6503], type: 'target' },
+    67→];
+    68→
+    69→// ─────────────────────────────────────────────────────────────
+    70→// Main Component
+    71→// ─────────────────────────────────────────────────────────────
+    72→export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) {
+    73→  const [mode, setMode] = useState<GeoMode>('world');
+    74→  const [selectedCountry, setSelectedCountry] = useState<CountryData | null>(null);
+    75→  const [selectedProvince, setSelectedProvince] = useState<DRCProvince | null>(null);
+    76→  const [searchQuery, setSearchQuery] = useState('');
+    77→  const [showSearch, setShowSearch] = useState(false);
+    78→  const [showCompetency, setShowCompetency] = useState(false);
+    79→  const [showNetwork, setShowNetwork] = useState(false);
+    80→  const [focusCoords, setFocusCoords] = useState<[number, number] | null>(null);
+    81→  const [isFullscreen, setIsFullscreen] = useState(false);
+    82→  const searchInputRef = useRef<HTMLInputElement>(null);
+    83→
+    84→  // Determine zoom level from mode and selection (derived state, no effect needed)
+    85→  const zoomLevel = useMemo<ZoomLevel>(() => {
+    86→    if (mode === 'world' && !selectedCountry) return 'planet';
+    87→    if (mode === 'world' && selectedCountry) return 'country';
+    88→    if (mode === 'africa' && !selectedCountry) return 'continent';
+    89→    if (mode === 'africa' && selectedCountry) return 'country';
+    90→    if (mode === 'drc' && !selectedProvince) return 'province';
+    91→    if (mode === 'drc' && selectedProvince) return 'city';
+    92→    return 'planet';
+    93→  }, [mode, selectedCountry, selectedProvince]);
+    94→
+    95→  const handleCountryClick = useCallback((country: CountryData) => {
+    96→    setSelectedCountry(country);
+    97→    setFocusCoords(country.coords);
+    98→  }, []);
+    99→
+   100→  const handleProvinceClick = useCallback((province: DRCProvince) => {
+   101→    setSelectedProvince(province);
+   102→    setFocusCoords(province.coords);
+   103→  }, []);
+   104→
+   105→  const enterAfrica = useCallback(() => {
+   106→    setMode('africa');
+   107→    setSelectedCountry(null);
+   108→    setFocusCoords([-2.0, 22.0]);
+   109→  }, []);
+   110→
+   111→  const enterDRC = useCallback(() => {
+   112→    setMode('drc');
+   113→    setSelectedCountry(null);
+   114→    setSelectedProvince(null);
+   115→    setFocusCoords([-4.0383, 21.7587]);
+   116→  }, []);
+   117→
+   118→  const goBack = useCallback(() => {
+   119→    if (mode === 'drc') {
+   120→      setMode('africa');
+   121→      setSelectedProvince(null);
+   122→      setSelectedCountry(null);
+   123→      setFocusCoords([-2.0, 22.0]);
+   124→    } else if (mode === 'africa') {
+   125→      setMode('world');
+   126→      setSelectedCountry(null);
+   127→      setFocusCoords(null);
+   128→    }
+   129→  }, [mode]);
+   130→
+   131→  const exitGeoSphere = useCallback(() => {
+   132→    setMode('world');
+   133→    setSelectedCountry(null);
+   134→    setSelectedProvince(null);
+   135→    setFocusCoords(null);
+   136→    onBack();
+   137→  }, [onBack]);
+   138→
+   139→  const toggleFullscreen = useCallback(() => {
+   140→    if (!document.fullscreenElement) {
+   141→      document.documentElement.requestFullscreen();
+   142→      setIsFullscreen(true);
+   143→    } else {
+   144→      document.exitFullscreen();
+   145→      setIsFullscreen(false);
+   146→    }
+   147→  }, []);
+   148→
+   149→  // ─── Search ───────────────────────────────────────────
+   150→  const searchResults = useMemo((): SearchResult[] => {
+   151→    if (!searchQuery.trim()) return [];
+   152→    const q = searchQuery.toLowerCase();
+   153→    const results: SearchResult[] = [];
+   154→
+   155→    // Search countries
+   156→    worldCountries.forEach(c => {
+   157→      if (c.name.toLowerCase().includes(q)) {
+   158→        results.push({ name: c.name, type: 'country', coords: c.coords, data: c, emoji: c.flag });
+   159→      } else if (c.capital.toLowerCase().includes(q)) {
+   160→        results.push({ name: `${c.capital} (${c.name})`, type: 'capital', coords: c.coords, data: c, emoji: '🏙️' });
+   161→      }
+   162→    });
+   163→
+   164→    // Search DRC provinces
+   165→    drcProvinces.forEach(p => {
+   166→      if (p.name.toLowerCase().includes(q)) {
+   167→        results.push({ name: `${p.name} Province`, type: 'province', coords: p.coords, data: p, emoji: '🇨🇩' });
+   168→      } else if (p.capital.toLowerCase().includes(q)) {
+   169→        results.push({ name: `${p.capital} (${p.name})`, type: 'city', coords: p.coords, data: p, emoji: '🏙️' });
+   170→      }
+   171→    });
+   172→
+   173→    // Search HenoBuild network cities
+   174→    HENOBUILD_CITIES.forEach(city => {
+   175→      if (city.name.toLowerCase().includes(q)) {
+   176→        const existing = results.find(r => r.name.toLowerCase().includes(city.name.toLowerCase()));
+   177→        if (!existing) {
+   178→          results.push({ name: `${city.name}, ${city.country}`, type: 'city', coords: city.coords, data: worldCountries[0], emoji: city.type === 'active' ? '🟢' : city.type === 'expanding' ? '🟡' : '🔵' });
+   179→        }
+   180→      }
+   181→    });
+   182→
+   183→    return results.slice(0, 10);
+   184→  }, [searchQuery]);
+   185→
+   186→  const handleSearchSelect = useCallback((result: SearchResult) => {
+   187→    setFocusCoords(result.coords);
+   188→    if (result.type === 'country') {
+   189→      setSelectedCountry(result.data as CountryData);
+   190→    } else if (result.type === 'province') {
+   191→      setSelectedProvince(result.data as DRCProvince);
+   192→      if (mode !== 'drc') {
+   193→        setMode('drc');
+   194→      }
+   195→    }
+   196→    setSearchQuery('');
+   197→    setShowSearch(false);
+   198→  }, [mode]);
+   199→
+   200→  // Focus search input when opened
+   201→  useEffect(() => {
+   202→    if (showSearch && searchInputRef.current) {
+   203→      setTimeout(() => searchInputRef.current?.focus(), 100);
+   204→    }
+   205→  }, [showSearch]);
+   206→
+   207→  // Get current display countries
+   208→  const displayCountries = useMemo(() => {
+   209→    if (mode === 'africa' || mode === 'drc') return africanCountries;
+   210→    return worldCountries;
+   211→  }, [mode]);
+   212→
+   213→  return (
+   214→    <div className="fixed inset-0 z-50 bg-[#050510] overflow-hidden">
+   215→      {/* 3D Globe Background */}
+   216→      <Globe3D
+   217→        mode={mode}
+   218→        focusCoords={focusCoords}
+   219→        countries={displayCountries}
+   220→        provinces={mode === 'drc' ? drcProvinces : []}
+   221→        networkNodes={networkNodes}
+   222→        onCountryClick={handleCountryClick}
+   223→        onProvinceClick={handleProvinceClick}
+   224→        showNetwork={showNetwork}
+   225→      />
+   226→
+   227→      {/* ─── Top Bar ──────────────────────────────────────── */}
+   228→      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3">
+   229→        <div className="flex items-center gap-2 sm:gap-3">
+   230→          <button
+   231→            onClick={mode === 'world' ? exitGeoSphere : goBack}
+   232→            className="flex items-center gap-2 px-3 sm:px-4 py-2 rounded-xl glass border-glow-cyan hover:bg-white/5 transition-all"
+   233→          >
+   234→            <ArrowLeft className="w-4 h-4 text-neon-cyan" />
+   235→            <span className="fluid-text-sm text-neon-cyan hidden sm:inline">
+   236→              {mode === 'world' ? 'Exit' : 'Back'}
+   237→            </span>
+   238→          </button>
+   239→
+   240→          <div className="glass rounded-xl px-3 sm:px-4 py-2 border-glow-cyan">
+   241→            <span className="fluid-text-xs font-mono text-neon-cyan tracking-wider uppercase">
+   242→              {mode === 'world' ? '🌍 Global View' : mode === 'africa' ? '🌍 Africa Mode' : '🇨🇩 DRC Province Mode'}
+   243→            </span>
+   244→          </div>
+   245→        </div>
+   246→
+   247→        <div className="flex items-center gap-1.5 sm:gap-2">
+   248→          <button
+   249→            onClick={() => setShowSearch(!showSearch)}
+   250→            className={`p-2.5 rounded-xl glass transition-all ${showSearch ? 'border-glow-cyan glow-cyan' : 'border border-border hover:border-neon-cyan/30'}`}
+   251→            title="Search"
+   252→          >
+   253→            <Search className="w-4 h-4 text-neon-cyan" />
+   254→          </button>
+   255→          <button
+   256→            onClick={() => setShowCompetency(!showCompetency)}
+   257→            className={`p-2.5 rounded-xl glass transition-all ${showCompetency ? 'border-glow-violet glow-violet' : 'border border-border hover:border-neon-violet/30'}`}
+   258→            title="Competency Matrix"
+   259→          >
+   260→            <Cpu className="w-4 h-4 text-neon-violet" />
+   261→          </button>
+   262→          <button
+   263→            onClick={() => setShowNetwork(!showNetwork)}
+   264→            className={`p-2.5 rounded-xl glass transition-all ${showNetwork ? 'border-glow-emerald glow-emerald' : 'border border-border hover:border-neon-emerald/30'}`}
+   265→            title="Network Routes"
+   266→          >
+   267→            <Radio className="w-4 h-4 text-neon-emerald" />
+   268→          </button>
+   269→          <button
+   270→            onClick={toggleFullscreen}
+   271→            className="p-2.5 rounded-xl glass border border-border hover:border-neon-cyan/30 transition-all hidden sm:block"
+   272→            title="Fullscreen"
+   273→          >
+   274→            <Maximize2 className="w-4 h-4 text-muted-foreground" />
+   275→          </button>
+   276→        </div>
+   277→      </div>
+   278→
+   279→      {/* ─── Zoom Level Indicator ─────────────────────────── */}
+   280→      <div className="absolute top-16 left-4 z-20">
+   281→        <div className="glass rounded-xl px-3 py-2 border-glow-cyan">
+   282→          <div className="flex items-center gap-2">
+   283→            <Layers className="w-3.5 h-3.5 text-neon-cyan" />
+   284→            <span className="fluid-text-xs font-mono text-neon-cyan tracking-wider">
+   285→              {zoomLevelLabels[zoomLevel]}
+   286→            </span>
+   287→          </div>
+   288→        </div>
+   289→      </div>
+   290→
+   291→      {/* ─── Search Panel ─────────────────────────────────── */}
+   292→      <AnimatePresence>
+   293→        {showSearch && (
+   294→          <motion.div
+   295→            initial={{ y: -20, opacity: 0 }}
+   296→            animate={{ y: 0, opacity: 1 }}
+   297→            exit={{ y: -20, opacity: 0 }}
+   298→            className="absolute top-16 left-1/2 -translate-x-1/2 z-40 w-full max-w-lg px-4"
+   299→          >
+   300→            <div className="glass-strong rounded-2xl border-glow-cyan overflow-hidden shadow-[0_0_60px_rgba(0,245,255,0.15)]">
+   301→              <div className="flex items-center gap-3 px-4 py-3">
+   302→                <Search className="w-5 h-5 text-neon-cyan" />
+   303→                <input
+   304→                  ref={searchInputRef}
+   305→                  type="text"
+   306→                  value={searchQuery}
+   307→                  onChange={e => setSearchQuery(e.target.value)}
+   308→                  placeholder="Search countries, provinces, capitals, cities..."
+   309→                  className="flex-1 bg-transparent fluid-text-sm text-foreground placeholder:text-muted-foreground outline-none"
+   310→                />
+   311→                <button onClick={() => { setShowSearch(false); setSearchQuery(''); }}>
+   312→                  <X className="w-4 h-4 text-muted-foreground" />
+   313→                </button>
+   314→              </div>
+   315→
+   316→              {searchResults.length > 0 && (
+   317→                <div className="border-t border-border/50 max-h-72 overflow-y-auto custom-scrollbar">
+   318→                  {searchResults.map((result, idx) => (
+   319→                    <button
+   320→                      key={idx}
+   321→                      onClick={() => handleSearchSelect(result)}
+   322→                      className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white/5 transition-colors"
+   323→                    >
+   324→                      <span className="text-lg">{result.emoji}</span>
+   325→                      <div className="text-left flex-1">
+   326→                        <div className="fluid-text-sm font-medium">{result.name}</div>
+   327→                        <div className="fluid-text-xs text-muted-foreground capitalize">{result.type}</div>
+   328→                      </div>
+   329→                      <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
+   330→                    </button>
+   331→                  ))}
+   332→                </div>
+   333→              )}
+   334→
+   335→              {searchQuery.trim() && searchResults.length === 0 && (
+   336→                <div className="border-t border-border/50 px-4 py-6 text-center">
+   337→                  <p className="fluid-text-sm text-muted-foreground">No results found for &quot;{searchQuery}&quot;</p>
+   338→                </div>
+   339→              )}
+   340→            </div>
+   341→          </motion.div>
+   342→        )}
+   343→      </AnimatePresence>
+   344→
+   345→      {/* ─── Mode Navigation Buttons ──────────────────────── */}
+   346→      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3">
+   347→        {mode === 'world' && (
+   348→          <motion.button
+   349→            initial={{ y: 20, opacity: 0 }}
+   350→            animate={{ y: 0, opacity: 1 }}
+   351→            onClick={enterAfrica}
+   352→            className="flex items-center gap-2 px-6 py-3 rounded-xl gradient-cyan-violet text-background font-semibold fluid-text-sm hover:opacity-90 transition-opacity glow-cyan"
+   353→          >
+   354→            <Globe2 className="w-5 h-5" />
+   355→            Explore Africa
+   356→          </motion.button>
+   357→        )}
+   358→        {mode === 'africa' && (
+   359→          <motion.button
+   360→            initial={{ y: 20, opacity: 0 }}
+   361→            animate={{ y: 0, opacity: 1 }}
+   362→            onClick={enterDRC}
+   363→            className="flex items-center gap-2 px-6 py-3 rounded-xl gradient-cyan-emerald text-background font-semibold fluid-text-sm hover:opacity-90 transition-opacity glow-emerald"
+   364→          >
+   365→            <MapPin className="w-5 h-5" />
+   366→            Explore DRC Provinces
+   367→          </motion.button>
+   368→        )}
+   369→        {mode === 'drc' && (
+   370→          <motion.div
+   371→            initial={{ y: 20, opacity: 0 }}
+   372→            animate={{ y: 0, opacity: 1 }}
+   373→            className="glass rounded-xl px-4 py-2 border-glow-emerald"
+   374→          >
+   375→            <span className="fluid-text-xs font-mono text-neon-emerald">26 Provinces Active</span>
+   376→          </motion.div>
+   377→        )}
+   378→      </div>
+   379→
+   380→      {/* ─── Country Info Panel ───────────────────────────── */}
+   381→      <AnimatePresence>
+   382→        {selectedCountry && !selectedProvince && (
+   383→          <motion.div
+   384→            initial={{ x: 400, opacity: 0 }}
+   385→            animate={{ x: 0, opacity: 1 }}
+   386→            exit={{ x: 400, opacity: 0 }}
+   387→            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+   388→            className="absolute top-20 right-4 bottom-24 w-full sm:w-[400px] z-30 glass-strong rounded-2xl border-glow-cyan overflow-y-auto custom-scrollbar"
+   389→          >
+   390→            <div className="p-5">
+   391→              {/* Header */}
+   392→              <div className="flex items-center justify-between mb-4">
+   393→                <div className="flex items-center gap-3">
+   394→                  <span className="text-4xl">{selectedCountry.flag}</span>
+   395→                  <div>
+   396→                    <h3 className="fluid-text-lg font-bold text-neon-cyan glow-cyan-text">{selectedCountry.name}</h3>
+   397→                    <p className="fluid-text-xs text-muted-foreground">{selectedCountry.region}</p>
+   398→                  </div>
+   399→                </div>
+   400→                <button onClick={() => setSelectedCountry(null)} className="p-2 rounded-lg hover:bg-white/5">
+   401→                  <X className="w-4 h-4" />
+   402→                </button>
+   403→              </div>
+   404→
+   405→              {/* Core Info */}
+   406→              <div className="space-y-2.5">
+   407→                <InfoRow label="Capital" value={selectedCountry.capital} icon={<MapPin className="w-3.5 h-3.5" />} />
+   408→                <InfoRow label="Population" value={selectedCountry.population} icon={<Users className="w-3.5 h-3.5" />} />
+   409→                <InfoRow label="Area" value={selectedCountry.area} icon={<Globe2 className="w-3.5 h-3.5" />} />
+   410→                <InfoRow label="Languages" value={selectedCountry.languages} icon={<BarChart3 className="w-3.5 h-3.5" />} />
+   411→                {selectedCountry.gdp && <InfoRow label="GDP" value={selectedCountry.gdp} icon={<TrendingUp className="w-3.5 h-3.5" />} />}
+   412→              </div>
+   413→
+   414→              {/* Tech & HenoBuild Scores */}
+   415→              {selectedCountry.techLevel !== undefined && (
+   416→                <div className="mt-4 space-y-3">
+   417→                  <ScoreBar label="Technology Level" value={selectedCountry.techLevel} max={10} color="cyan" delay={0.1} />
+   418→                  <ScoreBar label="HenoBuild Expansion Score" value={selectedCountry.henobuildScore ?? 0} max={100} color="emerald" delay={0.3} />
+   419→                </div>
+   420→              )}
+   421→
+   422→              {/* DRC Deep Dive Button */}
+   423→              {selectedCountry.name === "Democratic Republic of Congo" && mode !== 'drc' && (
+   424→                <button
+   425→                  onClick={enterDRC}
+   426→                  className="mt-4 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl gradient-cyan-emerald text-background font-semibold fluid-text-sm glow-emerald"
+   427→                >
+   428→                  <MapPin className="w-4 h-4" />
+   429→                  Explore 26 Provinces
+   430→                  <ChevronRight className="w-4 h-4" />
+   431→                </button>
+   432→              )}
+   433→            </div>
+   434→          </motion.div>
+   435→        )}
+   436→      </AnimatePresence>
+   437→
+   438→      {/* ─── DRC Province Panel ───────────────────────────── */}
+   439→      <AnimatePresence>
+   440→        {selectedProvince && (
+   441→          <motion.div
+   442→            initial={{ x: 400, opacity: 0 }}
+   443→            animate={{ x: 0, opacity: 1 }}
+   444→            exit={{ x: 400, opacity: 0 }}
+   445→            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+   446→            className="absolute top-20 right-4 bottom-24 w-full sm:w-[400px] z-30 glass-strong rounded-2xl border-glow-emerald overflow-y-auto custom-scrollbar"
+   447→          >
+   448→            <div className="p-5">
+   449→              {/* Header */}
+   450→              <div className="flex items-center justify-between mb-4">
+   451→                <div>
+   452→                  <h3 className="fluid-text-lg font-bold text-neon-emerald glow-emerald-text">{selectedProvince.name}</h3>
+   453→                  <p className="fluid-text-xs text-muted-foreground">Province #{selectedProvince.id} — DRC 🇨🇩</p>
+   454→                </div>
+   455→                <button onClick={() => setSelectedProvince(null)} className="p-2 rounded-lg hover:bg-white/5">
+   456→                  <X className="w-4 h-4" />
+   457→                </button>
+   458→              </div>
+   459→
+   460→              {/* Core Info */}
+   461→              <div className="space-y-2.5">
+   462→                <InfoRow label="Capital" value={selectedProvince.capital} icon={<Building2 className="w-3.5 h-3.5" />} />
+   463→                <InfoRow label="Population" value={selectedProvince.population} icon={<Users className="w-3.5 h-3.5" />} />
+   464→                <InfoRow label="Area" value={`${selectedProvince.area} km²`} icon={<Globe2 className="w-3.5 h-3.5" />} />
+   465→                <InfoRow label="Coordinates" value={`${selectedProvince.coords[0].toFixed(2)}°, ${selectedProvince.coords[1].toFixed(2)}°`} icon={<Target className="w-3.5 h-3.5" />} />
+   466→              </div>
+   467→
+   468→              {/* Economic Activities */}
+   469→              <div className="mt-4">
+   470→                <h4 className="fluid-text-xs font-mono text-muted-foreground mb-2 uppercase tracking-wider">Economic Activities</h4>
+   471→                <div className="flex flex-wrap gap-1.5">
+   472→                  {selectedProvince.economicActivities.map(act => (
+   473→                    <span key={act} className="glass rounded-lg px-2.5 py-1 fluid-text-xs text-neon-cyan border-glow-cyan">
+   474→                      {act}
+   475→                    </span>
+   476→                  ))}
+   477→                </div>
+   478→              </div>
+   479→
+   480→              {/* Analytics */}
+   481→              <div className="mt-4 space-y-2.5">
+   482→                <ScoreBar label="Infrastructure" value={selectedProvince.infrastructure} max={10} color="cyan" delay={0.1} />
+   483→                <ScoreBar label="Tech Adoption" value={selectedProvince.techAdoption} max={10} color="violet" delay={0.2} />
+   484→                <ScoreBar label="Development Potential" value={selectedProvince.developmentPotential} max={10} color="emerald" delay={0.3} />
+   485→              </div>
+   486→
+   487→              {/* HenoBuild Score */}
+   488→              <div className="glass rounded-xl p-4 border-glow-cyan mt-4">
+   489→                <div className="flex justify-between items-center mb-2">
+   490→                  <span className="fluid-text-xs font-mono text-muted-foreground uppercase tracking-wider">HenoBuild Score</span>
+   491→                  <span className="fluid-text-2xl font-bold text-neon-cyan glow-cyan-text">{selectedProvince.henobuildScore}</span>
+   492→                </div>
+   493→                <div className="h-3 rounded-full bg-secondary overflow-hidden">
+   494→                  <motion.div
+   495→                    initial={{ width: 0 }}
+   496→                    animate={{ width: `${selectedProvince.henobuildScore}%` }}
+   497→                    transition={{ duration: 1.2, delay: 0.5 }}
+   498→                    className="h-full gradient-tricolor rounded-full"
+   499→                  />
+   500→                </div>
+   501→              </div>
+   502→            </div>
+   503→          </motion.div>
+   504→        )}
+   505→      </AnimatePresence>
+   506→
+   507→      {/* ─── Competency Matrix Panel ──────────────────────── */}
+   508→      <AnimatePresence>
+   509→        {showCompetency && (
+   510→          <motion.div
+   511→            initial={{ x: -400, opacity: 0 }}
+   512→            animate={{ x: 0, opacity: 1 }}
+   513→            exit={{ x: -400, opacity: 0 }}
+   514→            transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+   515→            className="absolute top-20 left-4 bottom-24 w-full sm:w-[380px] z-30 glass-strong rounded-2xl border-glow-violet overflow-y-auto custom-scrollbar"
+   516→          >
+   517→            <div className="p-5">
+   518→              <div className="flex items-center justify-between mb-5">
+   519→                <div className="flex items-center gap-2">
+   520→                  <Cpu className="w-5 h-5 text-neon-violet" />
+   521→                  <h3 className="fluid-text-lg font-bold text-neon-violet glow-violet-text">Competency Matrix</h3>
+   522→                </div>
+   523→                <button onClick={() => setShowCompetency(false)} className="p-2 rounded-lg hover:bg-white/5">
+   524→                  <X className="w-4 h-4" />
+   525→                </button>
+   526→              </div>
+   527→
+   528→              <div className="space-y-3">
+   529→                {competencyData.map((skill, idx) => (
+   530→                  <CompetencyBar key={skill.name} skill={skill} delay={idx * 0.08} />
+   531→                ))}
+   532→              </div>
+   533→
+   534→              {/* Overall Score */}
+   535→              <div className="mt-5 glass rounded-xl p-4 border-glow-cyan text-center">
+   536→                <p className="fluid-text-xs text-muted-foreground mb-1">Overall Competency Index</p>
+   537→                <motion.p
+   538→                  initial={{ scale: 0 }}
+   539→                  animate={{ scale: 1 }}
+   540→                  transition={{ delay: 1, type: 'spring' }}
+   541→                  className="fluid-text-4xl font-bold text-neon-cyan glow-cyan-text"
+   542→                >
+   543→                  {Math.round(competencyData.reduce((a, b) => a + b.level, 0) / competencyData.length)}%
+   544→                </motion.p>
+   545→              </div>
+   546→            </div>
+   547→          </motion.div>
+   548→        )}
+   549→      </AnimatePresence>
+   550→
+   551→      {/* ─── DRC Province List ────────────────────────────── */}
+   552→      <AnimatePresence>
+   553→        {mode === 'drc' && !selectedProvince && (
+   554→          <motion.div
+   555→            initial={{ x: -400, opacity: 0 }}
+   556→            animate={{ x: 0, opacity: 1 }}
+   557→            exit={{ x: -400, opacity: 0 }}
+   558→            className="absolute top-20 left-4 bottom-24 w-full sm:w-[320px] z-20 glass-strong rounded-2xl border-glow-emerald overflow-y-auto custom-scrollbar"
+   559→          >
+   560→            <div className="p-4">
+   561→              <h3 className="fluid-text-sm font-bold text-neon-emerald mb-3 flex items-center gap-2">
+   562→                <MapPin className="w-4 h-4" /> DRC Provinces (26)
+   563→              </h3>
+   564→              <div className="space-y-1">
+   565→                {drcProvinces.map(province => (
+   566→                  <button
+   567→                    key={province.id}
+   568→                    onClick={() => handleProvinceClick(province)}
+   569→                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 transition-colors text-left group"
+   570→                  >
+   571→                    <div className="w-6 h-6 rounded-full glass border-glow-cyan flex items-center justify-center flex-shrink-0">
+   572→                      <span className="fluid-text-xs font-mono text-neon-cyan">{province.id}</span>
+   573→                    </div>
+   574→                    <div className="flex-1 min-w-0">
+   575→                      <div className="fluid-text-sm font-medium truncate group-hover:text-neon-cyan transition-colors">{province.name}</div>
+   576→                      <div className="fluid-text-xs text-muted-foreground">{province.capital}</div>
+   577→                    </div>
+   578→                    <div className="text-right flex-shrink-0">
+   579→                      <div className={`fluid-text-xs font-bold ${province.henobuildScore >= 70 ? 'text-neon-emerald' : province.henobuildScore >= 50 ? 'text-neon-cyan' : 'text-neon-violet'}`}>
+   580→                        {province.henobuildScore}
+   581→                      </div>
+   582→                    </div>
+   583→                  </button>
+   584→                ))}
+   585→              </div>
+   586→            </div>
+   587→          </motion.div>
+   588→        )}
+   589→      </AnimatePresence>
+   590→
+   591→      {/* ─── Network Legend (when network is visible) ─────── */}
+   592→      <AnimatePresence>
+   593→        {showNetwork && (
+   594→          <motion.div
+   595→            initial={{ y: 20, opacity: 0 }}
+   596→            animate={{ y: 0, opacity: 1 }}
+   597→            exit={{ y: 20, opacity: 0 }}
+   598→            className="absolute bottom-20 right-4 z-30 glass rounded-xl p-3 border-glow-emerald"
+   599→          >
+   600→            <h4 className="fluid-text-xs font-mono text-neon-emerald mb-2 uppercase tracking-wider">HenoBuild Network</h4>
+   601→            <div className="space-y-1.5">
+   602→              <div className="flex items-center gap-2">
+   603→                <div className="w-2.5 h-2.5 rounded-full bg-neon-cyan shadow-[0_0_8px_rgba(0,245,255,0.8)]" />
+   604→                <span className="fluid-text-xs text-muted-foreground">Active Hub</span>
+   605→              </div>
+   606→              <div className="flex items-center gap-2">
+   607→                <div className="w-2.5 h-2.5 rounded-full bg-neon-violet shadow-[0_0_8px_rgba(139,92,246,0.8)]" />
+   608→                <span className="fluid-text-xs text-muted-foreground">Expanding</span>
+   609→              </div>
+   610→              <div className="flex items-center gap-2">
+   611→                <div className="w-2.5 h-2.5 rounded-full bg-neon-emerald shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+   612→                <span className="fluid-text-xs text-muted-foreground">Target Market</span>
+   613→              </div>
+   614→            </div>
+   615→          </motion.div>
+   616→        )}
+   617→      </AnimatePresence>
+   618→
+   619→      {/* ─── Title Overlay ────────────────────────────────── */}
+   620→      <div className="absolute bottom-20 left-4 z-20">
+   621→        <motion.div
+   622→          initial={{ y: 20, opacity: 0 }}
+   623→          animate={{ y: 0, opacity: 1 }}
+   624→          transition={{ delay: 0.5 }}
+   625→        >
+   626→          <h1 className="fluid-text-2xl sm:fluid-text-3xl font-bold mb-1">
+   627→            <span className="bg-clip-text text-transparent gradient-cyan-violet">
+   628→              HenoBuild GeoSphere
+   629→            </span>
+   630→          </h1>
+   631→          <p className="fluid-text-xs font-mono text-muted-foreground tracking-wider">INTELLIGENCE SYSTEM v2.0</p>
+   632→        </motion.div>
+   633→      </div>
+   634→    </div>
+   635→  );
+   636→}
+   637→
+   638→// ─────────────────────────────────────────────────────────────
+   639→// Helper Components
+   640→// ─────────────────────────────────────────────────────────────
+   641→
+   642→function InfoRow({ label, value, icon }: { label: string; value: string; icon: React.ReactNode }) {
+   643→  return (
+   644→    <div className="flex items-center gap-3 glass rounded-xl px-3 py-2.5">
+   645→      <div className="text-neon-cyan">{icon}</div>
+   646→      <div>
+   647→        <div className="fluid-text-xs text-muted-foreground">{label}</div>
+   648→        <div className="fluid-text-sm font-medium">{value}</div>
+   649→      </div>
+   650→    </div>
+   651→  );
+   652→}
+   653→
+   654→function ScoreBar({ label, value, max, color, delay }: { label: string; value: number; max: number; color: string; delay: number }) {
+   655→  const pct = (value / max) * 100;
+   656→  const colorMap: Record<string, string> = {
+   657→    cyan: '#00f5ff',
+   658→    violet: '#8b5cf6',
+   659→    emerald: '#10b981',
+   660→  };
+   661→  const c = colorMap[color] || colorMap.cyan;
+   662→
+   663→  return (
+   664→    <div className="glass rounded-xl p-3">
+   665→      <div className="flex justify-between mb-1.5">
+   666→        <span className="fluid-text-xs text-muted-foreground">{label}</span>
+   667→        <span className="fluid-text-xs font-bold" style={{ color: c }}>{value}/{max}</span>
+   668→      </div>
+   669→      <div className="h-2 rounded-full bg-secondary overflow-hidden">
+   670→        <motion.div
+   671→          initial={{ width: 0 }}
+   672→          animate={{ width: `${pct}%` }}
+   673→          transition={{ duration: 0.8, delay }}
+   674→          className="h-full rounded-full"
+   675→          style={{ background: c, boxShadow: `0 0 10px ${c}66` }}
+   676→        />
+   677→      </div>
+   678→    </div>
+   679→  );
+   680→}
+   681→
+   682→function CompetencyBar({ skill, delay }: { skill: { name: string; level: number; color: string }; delay: number }) {
+   683→  return (
+   684→    <div>
+   685→      <div className="flex justify-between mb-1">
+   686→        <span className="fluid-text-xs font-medium text-foreground">{skill.name}</span>
+   687→        <span className="fluid-text-xs font-bold" style={{ color: skill.color }}>{skill.level}%</span>
+   688→      </div>
+   689→      <div className="h-2 rounded-full bg-secondary overflow-hidden">
+   690→        <motion.div
+   691→          initial={{ width: 0 }}
+   692→          animate={{ width: `${skill.level}%` }}
+   693→          transition={{ duration: 1.2, delay }}
+   694→          className="h-full rounded-full"
+   695→          style={{
+   696→            background: `linear-gradient(90deg, ${skill.color}88, ${skill.color})`,
+   697→            boxShadow: `0 0 12px ${skill.color}66`,
+   698→          }}
+   699→        />
+   700→      </div>
+   701→    </div>
+   702→  );
+   703→}
+   704→

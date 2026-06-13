@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useMemo, useCallback, useEffect, useState, Suspense } from 'react';
-import { Canvas, useFrame, useThree, useLoader } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { feature } from 'topojson-client';
@@ -36,7 +36,7 @@ interface GeoFeature {
 // Constants
 // ─────────────────────────────────────────────────────────────
 const GLOBE_RADIUS = 2;
-const BORDER_RADIUS = GLOBE_RADIUS * 1.001; // slightly above surface to prevent z-fighting
+const BORDER_RADIUS = GLOBE_RADIUS * 1.001;
 
 const TEXTURES = {
   dayMap: 'https://unpkg.com/three-globe@2.31.1/example/img/earth-blue-marble.jpg',
@@ -56,14 +56,10 @@ const AFRICAN_COUNTRY_NAMES = new Set([
 
 /** Pre-defined meaningful network routes (indices into networkNodes) */
 const NETWORK_CONNECTIONS: [number, number][] = [
-  // DRC internal backbone
   [0, 1], [0, 11], [0, 12], [0, 13], [0, 14],
   [1, 12], [1, 11], [11, 14],
-  // DRC → expanding African hubs
   [0, 2], [0, 3], [1, 4], [11, 5],
-  // Cross-Africa
   [2, 5], [3, 5],
-  // Africa → international targets
   [2, 6], [3, 8], [4, 8], [6, 7], [7, 9], [4, 10],
 ];
 
@@ -97,7 +93,6 @@ function createArcPoints(
   for (let i = 0; i <= segments; i++) {
     const t = i / segments;
 
-    // Spherical linear interpolation (slerp)
     let point: THREE.Vector3;
     if (angle < 0.001) {
       point = start.clone();
@@ -112,7 +107,6 @@ function createArcPoints(
       );
     }
 
-    // Elevate above surface: peak at t=0.5, zero at ends
     const elevation = Math.sin(t * Math.PI) * angle * 0.25;
     point.multiplyScalar(GLOBE_RADIUS + elevation * 0.3);
 
@@ -153,7 +147,7 @@ function createBorderGeometry(features: GeoFeature[]): THREE.BufferGeometry {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Shader strings
+// UPGRADED Shader strings
 // ─────────────────────────────────────────────────────────────
 
 const earthVertexShader = /* glsl */ `
@@ -183,63 +177,321 @@ const earthFragmentShader = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vWorldPosition;
 
+  // ─── Noise functions for ocean shimmer ───
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p *= 2.0;
+      a *= 0.5;
+    }
+    return v;
+  }
+
   void main() {
     vec3 normal = normalize(vNormal);
     vec3 sunDir = normalize(sunDirection);
+    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
 
-    // --- Bump map: subtle terrain elevation shading ---
+    // ─── Texture sampling ───
     float bump = texture2D(bumpMap, vUv).r;
-
-    // --- Specular map: water = bright, land = dark ---
-    float specMask = texture2D(specularMap, vUv).r;
-
-    // --- Day / night blending with smooth terminator ---
-    float sunDot = dot(normal, sunDir);
-    float dayFactor = smoothstep(-0.15, 0.3, sunDot);
-
-    // Sample textures
+    float specMask = texture2D(specularMap, vUv).r; // 1.0 = water, 0.0 = land
     vec3 dayColor = texture2D(dayMap, vUv).rgb;
     vec3 nightColor = texture2D(nightMap, vUv).rgb;
 
-    // Apply bump to day side for terrain variation
-    dayColor *= 0.85 + 0.15 * bump;
+    // ─── Day / night blending with cinematic terminator ───
+    float sunDot = dot(normal, sunDir);
+    float dayFactor = smoothstep(-0.2, 0.45, sunDot);
 
-    // Night side: boost city lights
-    nightColor *= 1.8;
+    // ─── OCEAN REALISM: depth-based coloring ───
+    float waterLum = dot(dayColor, vec3(0.299, 0.587, 0.114));
 
-    // Blend
+    // Ocean color palette
+    vec3 deepOcean    = vec3(0.000, 0.114, 0.239); // #001D3D
+    vec3 oceanBlue    = vec3(0.000, 0.208, 0.400); // #003566
+    vec3 tropical     = vec3(0.000, 0.588, 0.780); // #0096C7
+    vec3 coastalCyan  = vec3(0.282, 0.792, 0.890); // #48CAE4
+    vec3 shallowWater = vec3(0.565, 0.878, 0.937); // #90E0EF
+
+    // Map water luminance to depth (darker texture = deeper ocean)
+    float depth = 1.0 - waterLum;
+    depth = smoothstep(0.15, 0.95, depth);
+
+    vec3 oceanColor;
+    if (depth > 0.7) {
+      oceanColor = mix(oceanBlue, deepOcean, (depth - 0.7) / 0.3);
+    } else if (depth > 0.4) {
+      oceanColor = mix(tropical, oceanBlue, (depth - 0.4) / 0.3);
+    } else if (depth > 0.15) {
+      oceanColor = mix(coastalCyan, tropical, (depth - 0.15) / 0.25);
+    } else {
+      oceanColor = mix(shallowWater, coastalCyan, depth / 0.15);
+    }
+
+    // Coastal transition: blend lighter at land-water boundary
+    float coastalBlend = smoothstep(0.3, 0.65, specMask) * (1.0 - smoothstep(0.65, 1.0, specMask));
+    oceanColor = mix(oceanColor, shallowWater * 1.1, coastalBlend * 0.5);
+
+    // Apply ocean coloring to water pixels
+    dayColor = mix(dayColor, oceanColor, specMask * 0.7);
+
+    // ─── OCEAN: animated sun glitter & shimmer ───
+    if (specMask > 0.3) {
+      // Sun glitter — concentrated sparkles
+      vec2 shimmerUV = vUv * 180.0 + vec2(uTime * 0.025, uTime * 0.018);
+      float shimmerNoise = fbm(shimmerUV);
+      float glitter = pow(max(shimmerNoise, 0.0), 6.0) * 3.0 * dayFactor;
+
+      // Moving specular highlights on water
+      vec3 halfDir = normalize(sunDir + viewDir);
+      float specPower = 128.0;
+      float spec = pow(max(dot(normal, halfDir), 0.0), specPower);
+      float movingSpec = spec * (0.7 + 0.3 * sin(uTime * 2.5 + vUv.x * 60.0 + vUv.y * 40.0));
+
+      // Water surface ripple variation
+      float ripple = noise(vUv * 120.0 + uTime * 0.04) * 0.04;
+
+      dayColor += vec3(1.0, 0.97, 0.90) * (movingSpec + glitter) * 0.55 * specMask;
+      dayColor += vec3(0.35, 0.65, 0.85) * ripple * specMask * dayFactor;
+
+      // Broad specular on water (lower power = wider highlight)
+      float broadSpec = pow(max(dot(normal, halfDir), 0.0), 32.0) * specMask * dayFactor;
+      dayColor += vec3(0.7, 0.85, 1.0) * broadSpec * 0.25;
+    }
+
+    // ─── TERRAIN REALISM: biome-specific enhancements ───
+    dayColor *= 0.82 + 0.18 * bump; // Bump-driven terrain variation
+    float landMask = 1.0 - specMask;
+
+    // Sahara Desert (lat ~15-35N, lng ~15W-35E)
+    float saharaLat = smoothstep(0.28, 0.36, vUv.y) * (1.0 - smoothstep(0.40, 0.47, vUv.y));
+    float saharaLng = smoothstep(0.40, 0.48, vUv.x) * (1.0 - smoothstep(0.58, 0.66, vUv.x));
+    float saharaMask = saharaLat * saharaLng * landMask;
+    vec3 saharaTint = vec3(0.92, 0.78, 0.48);
+    dayColor = mix(dayColor, dayColor * saharaTint * 1.25, saharaMask * 0.4);
+
+    // Arabian Desert
+    float arabLat = smoothstep(0.30, 0.38, vUv.y) * (1.0 - smoothstep(0.42, 0.48, vUv.y));
+    float arabLng = smoothstep(0.58, 0.64, vUv.x) * (1.0 - smoothstep(0.70, 0.76, vUv.x));
+    float arabMask = arabLat * arabLng * landMask;
+    dayColor = mix(dayColor, dayColor * vec3(0.90, 0.76, 0.50) * 1.2, arabMask * 0.3);
+
+    // Congo Rainforest (lat ~5N-5S, lng ~15-30E)
+    float congoLat = smoothstep(0.47, 0.52, vUv.y) * (1.0 - smoothstep(0.56, 0.61, vUv.y));
+    float congoLng = smoothstep(0.51, 0.55, vUv.x) * (1.0 - smoothstep(0.63, 0.68, vUv.x));
+    float congoMask = congoLat * congoLng * landMask;
+    vec3 congoTint = vec3(0.12, 0.52, 0.08);
+    dayColor = mix(dayColor, dayColor * congoTint * 1.45, congoMask * 0.45);
+
+    // Amazon Rainforest
+    float amazonLat = smoothstep(0.42, 0.48, vUv.y) * (1.0 - smoothstep(0.54, 0.60, vUv.y));
+    float amazonLng = smoothstep(0.22, 0.28, vUv.x) * (1.0 - smoothstep(0.36, 0.42, vUv.x));
+    float amazonMask = amazonLat * amazonLng * landMask;
+    dayColor = mix(dayColor, dayColor * vec3(0.10, 0.50, 0.06) * 1.4, amazonMask * 0.35);
+
+    // East African Highlands
+    float eaLat = smoothstep(0.47, 0.52, vUv.y) * (1.0 - smoothstep(0.56, 0.62, vUv.y));
+    float eaLng = smoothstep(0.56, 0.60, vUv.x) * (1.0 - smoothstep(0.64, 0.68, vUv.x));
+    float eaMask = eaLat * eaLng * landMask * smoothstep(0.4, 0.7, bump);
+    dayColor = mix(dayColor, dayColor * vec3(0.55, 0.50, 0.35) * 1.15, eaMask * 0.25);
+
+    // Mountain regions (high bump on land)
+    float mountainMask = smoothstep(0.55, 0.85, bump) * landMask;
+    vec3 mountainTint = vec3(0.72, 0.65, 0.55); // Rocky brown
+    dayColor = mix(dayColor, dayColor * mountainTint, mountainMask * 0.3);
+
+    // Snow-covered areas (high latitude + high bump)
+    float northSnow = smoothstep(0.82, 0.96, vUv.y) * smoothstep(0.35, 0.65, bump) * landMask;
+    float southSnow = (1.0 - smoothstep(0.0, 0.06, vUv.y)) * smoothstep(0.35, 0.65, bump) * landMask;
+    float snowMask = max(northSnow, southSnow);
+    vec3 snowTint = vec3(1.15, 1.12, 1.08);
+    dayColor = mix(dayColor, dayColor * snowTint, snowMask * 0.4);
+
+    // Grasslands (medium latitudes, medium bump, on land)
+    float grassMask = smoothstep(0.3, 0.5, bump) * (1.0 - smoothstep(0.5, 0.7, bump)) * landMask;
+    grassMask *= smoothstep(0.15, 0.3, vUv.y) * (1.0 - smoothstep(0.75, 0.9, vUv.y));
+    grassMask *= (1.0 - saharaMask) * (1.0 - congoMask);
+    dayColor = mix(dayColor, dayColor * vec3(0.65, 0.72, 0.35) * 1.1, grassMask * 0.15);
+
+    // ─── NIGHT SIDE: enhanced city lights ───
+    nightColor *= 2.4; // Stronger city light boost
+    nightColor *= vec3(1.15, 0.92, 0.65); // Warm amber glow
+
+    // Add subtle ambient night illumination
+    float nightAmbient = 0.008;
+    nightColor += vec3(nightAmbient * 0.5, nightAmbient * 0.6, nightAmbient * 1.2);
+
+    // ─── Blend day and night ───
     vec3 color = mix(nightColor, dayColor, dayFactor);
 
-    // --- Specular highlight on water (day side) ---
-    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-    vec3 halfDir = normalize(sunDir + viewDir);
-    float spec = pow(max(dot(normal, halfDir), 0.0), 64.0) * specMask * dayFactor;
-    color += vec3(1.0, 0.96, 0.88) * spec * 0.55;
+    // ─── Specular on water (main highlight) ───
+    vec3 halfDir2 = normalize(sunDir + viewDir);
+    float mainSpec = pow(max(dot(normal, halfDir2), 0.0), 64.0) * specMask * dayFactor;
+    color += vec3(1.0, 0.97, 0.92) * mainSpec * 0.4;
 
-    // --- Atmosphere rim glow (Fresnel) ---
-    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 4.0);
-    vec3 atmosColor = mix(vec3(0.25, 0.55, 1.0), vec3(0.1, 0.75, 1.0), fresnel);
-    color += atmosColor * fresnel * 0.25 * dayFactor;
-    // Slight rim glow on night side too
-    color += vec3(0.05, 0.15, 0.4) * fresnel * 0.15 * (1.0 - dayFactor);
+    // ─── ATMOSPHERE rim glow (Fresnel with sun-aware coloring) ───
+    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 3.5);
 
-    // --- Mode-specific regional highlights ---
+    // Sun-aware atmosphere: blue on day, sunset tints near terminator, dim on night
+    vec3 dayAtmosColor = vec3(0.3, 0.6, 1.0);
+    vec3 sunsetAtmosColor = vec3(0.85, 0.4, 0.15);
+    float sunsetFactor = smoothstep(-0.05, 0.2, sunDot) * (1.0 - smoothstep(0.2, 0.5, sunDot));
+    vec3 atmosColor = mix(dayAtmosColor, sunsetAtmosColor, sunsetFactor * 0.5);
+    color += atmosColor * fresnel * 0.32 * dayFactor;
+
+    // Night-side rim: subtle blue glow
+    color += vec3(0.04, 0.10, 0.30) * fresnel * 0.18 * (1.0 - dayFactor);
+
+    // ─── MODE-SPECIFIC REGIONAL HIGHLIGHTS ───
     if (uMode > 0.5) {
-      // Africa highlight
-      float aLat = smoothstep(0.0, 0.5, 1.0 - abs(vUv.y - 0.55) * 4.0);
-      float aLng = smoothstep(0.0, 0.5, 1.0 - abs(vUv.x - 0.53) * 5.0);
-      color += vec3(0.0, 0.96, 1.0) * 0.08 * aLat * aLng;
+      // Africa: broader, smoother highlight
+      float aLat = smoothstep(0.0, 0.25, 1.0 - abs(vUv.y - 0.54) * 3.5);
+      float aLng = smoothstep(0.0, 0.25, 1.0 - abs(vUv.x - 0.54) * 4.0);
+      float africaGlow = aLat * aLng;
+      color += vec3(0.0, 0.96, 1.0) * 0.055 * africaGlow * dayFactor;
+      // Enhance Africa land colors
+      color += vec3(0.0, 0.45, 0.25) * 0.04 * africaGlow * landMask * dayFactor;
+      // African lakes: subtle blue highlights
+      float lakeRegion = smoothstep(0.0, 0.1, 1.0 - abs(vUv.y - 0.52) * 8.0)
+                       * smoothstep(0.0, 0.1, 1.0 - abs(vUv.x - 0.57) * 7.0);
+      color += vec3(0.0, 0.3, 0.6) * 0.08 * lakeRegion * specMask * dayFactor;
     }
     if (uMode > 1.5) {
-      // DRC highlight
-      float dLat = smoothstep(0.0, 0.3, 1.0 - abs(vUv.y - 0.56) * 10.0);
-      float dLng = smoothstep(0.0, 0.3, 1.0 - abs(vUv.x - 0.55) * 8.0);
-      color += vec3(0.06, 0.72, 0.51) * 0.18 * dLat * dLng;
+      // DRC: focused emerald glow
+      float dLat = smoothstep(0.0, 0.18, 1.0 - abs(vUv.y - 0.555) * 8.0);
+      float dLng = smoothstep(0.0, 0.18, 1.0 - abs(vUv.x - 0.555) * 7.0);
+      float drcGlow = dLat * dLng;
+      color += vec3(0.06, 0.72, 0.51) * 0.14 * drcGlow * dayFactor;
+
+      // Congo Rainforest enhancement in DRC mode
+      float cLat = smoothstep(0.0, 0.12, 1.0 - abs(vUv.y - 0.55) * 6.0);
+      float cLng = smoothstep(0.0, 0.12, 1.0 - abs(vUv.x - 0.56) * 5.0);
+      color += vec3(0.04, 0.38, 0.06) * 0.22 * cLat * cLng * landMask * dayFactor;
+
+      // River hints (procedural subtle blue lines in rainforest)
+      float riverNoise = noise(vUv * 350.0);
+      float riverMask = smoothstep(0.47, 0.52, riverNoise) * cLat * cLng * landMask;
+      color += vec3(0.08, 0.25, 0.45) * 0.18 * riverMask * dayFactor;
+
+      // Lake highlight
+      float lakeGlow = smoothstep(0.0, 0.06, 1.0 - abs(vUv.y - 0.53) * 12.0)
+                      * smoothstep(0.0, 0.06, 1.0 - abs(vUv.x - 0.57) * 10.0);
+      color += vec3(0.0, 0.4, 0.7) * 0.12 * lakeGlow * specMask * dayFactor;
     }
+
+    // ─── Subtle vignette for depth ───
+    float vignette = 1.0 - fresnel * 0.08;
+    color *= vignette;
 
     gl_FragColor = vec4(color, 1.0);
   }
 `;
+
+// ─── Cloud Shaders (custom — replaces meshStandardMaterial) ───
+
+const cloudVertexShader = /* glsl */ `
+  varying vec3 vNormal;
+  varying vec2 vUv;
+  varying vec3 vWorldPosition;
+
+  void main() {
+    vNormal = normalize(normalMatrix * normal);
+    vUv = uv;
+    vec4 worldPos = modelMatrix * vec4(position, 1.0);
+    vWorldPosition = worldPos.xyz;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const cloudFragmentShader = /* glsl */ `
+  uniform sampler2D cloudMap;
+  uniform vec3 sunDirection;
+  uniform float uTime;
+
+  varying vec3 vNormal;
+  varying vec2 vUv;
+  varying vec3 vWorldPosition;
+
+  // Simple noise for animation
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+
+  void main() {
+    vec3 normal = normalize(vNormal);
+    vec3 sunDir = normalize(sunDirection);
+    vec3 viewDir = normalize(cameraPosition - vWorldPosition);
+
+    // Sample cloud density from texture
+    float density = texture2D(cloudMap, vUv).r;
+
+    // Skip empty areas for performance
+    if (density < 0.04) discard;
+
+    // Animate density subtly — clouds shift and morph
+    float animOffset = noise(vUv * 8.0 + uTime * 0.06) * 0.06;
+    density = clamp(density + animOffset, 0.0, 1.0);
+
+    // Day/night shading
+    float sunDot = dot(normal, sunDir);
+    float dayFactor = smoothstep(-0.1, 0.35, sunDot);
+
+    // Cloud color: brilliant white on day side, very dim on night side
+    vec3 dayCloud = vec3(0.97, 0.97, 1.0);
+    vec3 nightCloud = vec3(0.015, 0.02, 0.05);
+    vec3 cloudColor = mix(nightCloud, dayCloud, dayFactor);
+
+    // Warm tint near terminator (sunset on clouds)
+    float terminator = smoothstep(-0.05, 0.15, sunDot) * (1.0 - smoothstep(0.15, 0.45, sunDot));
+    cloudColor = mix(cloudColor, vec3(1.0, 0.72, 0.42), terminator * 0.45);
+
+    // Fresnel: clouds at edge are more transparent (volumetric feel)
+    float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 2.0);
+
+    // Cloud opacity: dense clouds opaque, thin clouds transparent
+    float alpha = density * (0.55 * dayFactor + 0.06 * (1.0 - dayFactor));
+    alpha *= (1.0 - fresnel * 0.5);
+
+    // Specular highlight on cloud tops from sun
+    vec3 halfDir = normalize(sunDir + viewDir);
+    float spec = pow(max(dot(normal, halfDir), 0.0), 24.0) * density * dayFactor;
+    cloudColor += vec3(1.0, 0.98, 0.95) * spec * 0.35;
+
+    // Cloud shadow: slightly darken on the side away from sun
+    float shadow = smoothstep(-0.3, 0.2, sunDot) * 0.3 + 0.7;
+    cloudColor *= shadow;
+
+    gl_FragColor = vec4(cloudColor, alpha);
+  }
+`;
+
+// ─── Atmosphere Shaders (upgraded — sun-aware Rayleigh scattering) ───
 
 const atmosphereVertexShader = /* glsl */ `
   varying vec3 vNormal;
@@ -254,45 +506,80 @@ const atmosphereVertexShader = /* glsl */ `
 `;
 
 const atmosphereFragmentShader = /* glsl */ `
+  uniform vec3 sunDirection;
+  uniform float uTime;
+
   varying vec3 vNormal;
   varying vec3 vWorldPosition;
 
   void main() {
     vec3 viewDir = normalize(cameraPosition - vWorldPosition);
-    float intensity = pow(0.7 - dot(vNormal, viewDir), 4.0);
-    // Realistic blue-cyan Rayleigh scattering gradient
-    vec3 innerColor = vec3(0.3, 0.6, 1.0);
-    vec3 outerColor = vec3(0.1, 0.85, 1.0);
-    vec3 color = mix(innerColor, outerColor, intensity);
-    gl_FragColor = vec4(color, intensity * 0.45);
+    vec3 normal = normalize(vNormal);
+    vec3 sunDir = normalize(sunDirection);
+
+    // Fresnel intensity with wider falloff
+    float fresnel = pow(0.72 - dot(normal, viewDir), 3.0);
+
+    // Sun-aware Rayleigh scattering
+    float sunDot = dot(normal, sunDir);
+
+    // Day side: bright blue
+    vec3 dayAtmos = vec3(0.3, 0.6, 1.0);
+    // Sunset/sunrise: orange-red
+    vec3 sunsetAtmos = vec3(0.95, 0.4, 0.08);
+    // Night: very dim blue
+    vec3 nightAtmos = vec3(0.04, 0.08, 0.25);
+
+    float dayFactor = smoothstep(-0.2, 0.5, sunDot);
+    float sunsetFactor = smoothstep(-0.08, 0.15, sunDot) * (1.0 - smoothstep(0.15, 0.4, sunDot));
+
+    vec3 color = mix(nightAtmos, dayAtmos, dayFactor);
+    color = mix(color, sunsetAtmos, sunsetFactor * 0.65);
+
+    // Slight breathing animation for aliveness
+    float pulse = 1.0 + sin(uTime * 0.4) * 0.015;
+
+    float alpha = fresnel * 0.58 * pulse;
+
+    gl_FragColor = vec4(color, alpha);
   }
 `;
+
+// ─── Star Field Shaders (upgraded — color variation, milky way) ───
 
 const starVertexShader = /* glsl */ `
   attribute float aSize;
   attribute float aPhase;
+  attribute vec3 aStarColor;
   uniform float uTime;
   varying float vAlpha;
+  varying vec3 vStarColor;
 
   void main() {
-    // Subtle twinkling
-    float twinkle = sin(uTime * 1.5 + aPhase * 6.2831) * 0.3 + 0.7;
+    // Twinkling with varied speed
+    float twinkle = sin(uTime * 1.2 + aPhase * 6.2831) * 0.25 + 0.75;
     vAlpha = twinkle;
+    vStarColor = aStarColor;
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (200.0 / -mvPosition.z);
+    gl_PointSize = aSize * (250.0 / -mvPosition.z);
     gl_Position = projectionMatrix * mvPosition;
   }
 `;
 
 const starFragmentShader = /* glsl */ `
   varying float vAlpha;
+  varying vec3 vStarColor;
 
   void main() {
     float dist = length(gl_PointCoord - vec2(0.5));
     if (dist > 0.5) discard;
-    float alpha = (1.0 - smoothstep(0.0, 0.5, dist)) * vAlpha * 0.85;
-    gl_FragColor = vec4(0.92, 0.94, 1.0, alpha);
+    // Soft glow falloff
+    float alpha = (1.0 - smoothstep(0.0, 0.5, dist)) * vAlpha * 0.92;
+    // Slight bright core
+    float core = 1.0 - smoothstep(0.0, 0.15, dist);
+    vec3 color = mix(vStarColor, vec3(1.0), core * 0.3);
+    gl_FragColor = vec4(color, alpha);
   }
 `;
 
@@ -309,7 +596,7 @@ function FallbackSphere() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Earth Sphere — Day / Night shader with real NASA textures
+// Earth Sphere — Premium satellite-quality shader
 // ─────────────────────────────────────────────────────────────
 function EarthSphere({ mode }: { mode: GeoMode }) {
   const materialRef = useRef<THREE.ShaderMaterial>(null);
@@ -338,7 +625,7 @@ function EarthSphere({ mode }: { mode: GeoMode }) {
             }
           },
           undefined,
-          () => resolve() // Silently fail on error
+          () => resolve(),
         );
       });
     };
@@ -380,8 +667,8 @@ function EarthSphere({ mode }: { mode: GeoMode }) {
     }
   });
 
-  // Create uniforms object once - stable reference
-  const uniforms = useMemo(() => ({
+  // Create uniforms object once — useState for stable reference
+  const [uniforms] = useState(() => ({
     dayMap: { value: null as THREE.Texture | null },
     nightMap: { value: null as THREE.Texture | null },
     bumpMap: { value: null as THREE.Texture | null },
@@ -389,18 +676,16 @@ function EarthSphere({ mode }: { mode: GeoMode }) {
     sunDirection: { value: new THREE.Vector3(1, 0.3, 0.5).normalize() },
     uTime: { value: 0 },
     uMode: { value: 0 },
-  }), []);
+  }));
 
-  // Set textures when loaded
+  // Set textures when loaded (mutating uniform values is standard Three.js pattern)
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/immutability
+    /* eslint-disable react-hooks/immutability */
     uniforms.dayMap.value = textures.dayMap;
-     
     uniforms.nightMap.value = textures.nightMap;
-     
     uniforms.bumpMap.value = textures.bumpMap;
-     
     uniforms.specularMap.value = textures.specularMap;
+    /* eslint-enable react-hooks/immutability */
   }, [textures, uniforms]);
 
   return (
@@ -417,10 +702,11 @@ function EarthSphere({ mode }: { mode: GeoMode }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Cloud Layer — transparent, slowly rotating independently
+// Cloud Layer — custom volumetric shader with day/night
 // ─────────────────────────────────────────────────────────────
 function CloudLayer() {
   const meshRef = useRef<THREE.Mesh>(null);
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
   const [cloudTexture, setCloudTexture] = useState<THREE.Texture | null>(null);
 
   useEffect(() => {
@@ -430,31 +716,52 @@ function CloudLayer() {
       TEXTURES.cloudMap,
       (texture) => {
         if (mounted) {
-          texture.colorSpace = THREE.SRGBColorSpace;
+          texture.anisotropy = 8;
           setCloudTexture(texture);
         }
       },
       undefined,
-      () => {} // Silently fail
+      () => {},
     );
     return () => { mounted = false; };
   }, []);
 
+  // Animate cloud rotation and shader time
   useFrame((state) => {
     if (meshRef.current) {
       meshRef.current.rotation.y = state.clock.elapsedTime * 0.008;
     }
+    if (materialRef.current) {
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+      const sunAngle = state.clock.elapsedTime * 0.05;
+      const sunDir = materialRef.current.uniforms.sunDirection.value as THREE.Vector3;
+      sunDir.set(Math.cos(sunAngle), 0.3, Math.sin(sunAngle)).normalize();
+    }
   });
+
+  // Cloud uniforms — useState for stable reference
+  const [cloudUniforms] = useState(() => ({
+    cloudMap: { value: null as THREE.Texture | null },
+    sunDirection: { value: new THREE.Vector3(1, 0.3, 0.5).normalize() },
+    uTime: { value: 0 },
+  }));
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability
+    cloudUniforms.cloudMap.value = cloudTexture;
+  }, [cloudTexture, cloudUniforms]);
 
   if (!cloudTexture) return null;
 
   return (
     <mesh ref={meshRef}>
-      <sphereGeometry args={[GLOBE_RADIUS * 1.006, 64, 64]} />
-      <meshStandardMaterial
-        map={cloudTexture}
+      <sphereGeometry args={[GLOBE_RADIUS * 1.007, 64, 64]} />
+      <shaderMaterial
+        ref={materialRef}
+        uniforms={cloudUniforms}
+        vertexShader={cloudVertexShader}
+        fragmentShader={cloudFragmentShader}
         transparent
-        opacity={0.35}
         depthWrite={false}
         side={THREE.FrontSide}
       />
@@ -463,13 +770,31 @@ function CloudLayer() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Atmosphere — Fresnel-based glow (BackSide rendering)
+// Atmosphere — sun-aware Rayleigh scattering glow
 // ─────────────────────────────────────────────────────────────
 function Atmosphere() {
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+
+  const atmosUniforms = useMemo(() => ({
+    sunDirection: { value: new THREE.Vector3(1, 0.3, 0.5).normalize() },
+    uTime: { value: 0 },
+  }), []);
+
+  useFrame((state) => {
+    if (materialRef.current) {
+      const sunAngle = state.clock.elapsedTime * 0.05;
+      const sunDir = atmosUniforms.sunDirection.value as THREE.Vector3;
+      sunDir.set(Math.cos(sunAngle), 0.3, Math.sin(sunAngle)).normalize();
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
+  });
+
   return (
     <mesh>
-      <sphereGeometry args={[GLOBE_RADIUS * 1.14, 48, 48]} />
+      <sphereGeometry args={[GLOBE_RADIUS * 1.15, 48, 48]} />
       <shaderMaterial
+        ref={materialRef}
+        uniforms={atmosUniforms}
         transparent
         depthWrite={false}
         side={THREE.BackSide}
@@ -481,32 +806,127 @@ function Atmosphere() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Star Field — thousands of twinkling points
+// Outer Atmosphere Glow — subtle second layer for depth
+// ─────────────────────────────────────────────────────────────
+function OuterAtmosphereGlow() {
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+
+  const outerUniforms = useMemo(() => ({
+    sunDirection: { value: new THREE.Vector3(1, 0.3, 0.5).normalize() },
+    uTime: { value: 0 },
+  }), []);
+
+  useFrame((state) => {
+    if (materialRef.current) {
+      const sunAngle = state.clock.elapsedTime * 0.05;
+      const sunDir = outerUniforms.sunDirection.value as THREE.Vector3;
+      sunDir.set(Math.cos(sunAngle), 0.3, Math.sin(sunAngle)).normalize();
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
+  });
+
+  return (
+    <mesh>
+      <sphereGeometry args={[GLOBE_RADIUS * 1.25, 32, 32]} />
+      <shaderMaterial
+        ref={materialRef}
+        uniforms={outerUniforms}
+        transparent
+        depthWrite={false}
+        side={THREE.BackSide}
+        vertexShader={atmosphereVertexShader}
+        fragmentShader={atmosphereFragmentShader}
+      />
+    </mesh>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Star Field — upgraded with color variation and milky way
 // ─────────────────────────────────────────────────────────────
 function StarField() {
-  const STAR_COUNT = 6000;
+  const REGULAR_STARS = 8000;
+  const MILKY_WAY_STARS = 3000;
+  const TOTAL_STARS = REGULAR_STARS + MILKY_WAY_STARS;
   const materialRef = useRef<THREE.ShaderMaterial>(null);
 
   const geometry = useMemo(() => {
-    const positions = new Float32Array(STAR_COUNT * 3);
-    const sizes = new Float32Array(STAR_COUNT);
-    const phases = new Float32Array(STAR_COUNT);
+    const positions = new Float32Array(TOTAL_STARS * 3);
+    const sizes = new Float32Array(TOTAL_STARS);
+    const phases = new Float32Array(TOTAL_STARS);
+    const colors = new Float32Array(TOTAL_STARS * 3);
 
-    for (let i = 0; i < STAR_COUNT; i++) {
+    // Regular stars with color variation
+    for (let i = 0; i < REGULAR_STARS; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(2 * Math.random() - 1);
       const r = 30 + Math.random() * 70;
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
       positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
       positions[i * 3 + 2] = r * Math.cos(phi);
-      sizes[i] = 0.4 + Math.random() * 1.6;
+      sizes[i] = 0.3 + Math.random() * 1.8;
       phases[i] = Math.random();
+
+      // Star color based on temperature distribution
+      const temp = Math.random();
+      if (temp < 0.08) {
+        // Hot blue-white stars
+        colors[i * 3] = 0.65; colors[i * 3 + 1] = 0.78; colors[i * 3 + 2] = 1.0;
+        sizes[i] *= 1.3;
+      } else if (temp < 0.65) {
+        // White stars
+        colors[i * 3] = 0.95; colors[i * 3 + 1] = 0.95; colors[i * 3 + 2] = 1.0;
+      } else if (temp < 0.88) {
+        // Yellow stars
+        colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.92; colors[i * 3 + 2] = 0.65;
+      } else {
+        // Orange-red stars
+        colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.65; colors[i * 3 + 2] = 0.4;
+        sizes[i] *= 0.8;
+      }
+    }
+
+    // Milky Way band — concentrated in a tilted plane
+    const tiltAngle = 1.1; // ~63 degrees tilt
+    const cosT = Math.cos(tiltAngle);
+    const sinT = Math.sin(tiltAngle);
+    for (let i = REGULAR_STARS; i < TOTAL_STARS; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const spread = (Math.random() - 0.5) * 0.35;
+      const phi = Math.PI / 2 + spread;
+      const r = 35 + Math.random() * 50;
+
+      let x = r * Math.sin(phi) * Math.cos(theta);
+      let y = r * Math.sin(phi) * Math.sin(theta);
+      let z = r * Math.cos(phi);
+
+      // Rotate around X axis to tilt the galactic plane
+      const newY = y * cosT - z * sinT;
+      const newZ = y * sinT + z * cosT;
+
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = newY;
+      positions[i * 3 + 2] = newZ;
+
+      sizes[i] = 0.12 + Math.random() * 0.55;
+      phases[i] = Math.random();
+
+      // Milky way colors — slightly warmer, denser appearance
+      const mwTemp = Math.random();
+      if (mwTemp < 0.3) {
+        colors[i * 3] = 0.75; colors[i * 3 + 1] = 0.78; colors[i * 3 + 2] = 1.0;
+      } else if (mwTemp < 0.7) {
+        colors[i * 3] = 0.90; colors[i * 3 + 1] = 0.88; colors[i * 3 + 2] = 0.95;
+      } else {
+        colors[i * 3] = 1.0; colors[i * 3 + 1] = 0.88; colors[i * 3 + 2] = 0.70;
+      }
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
     geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
+    geo.setAttribute('aStarColor', new THREE.Float32BufferAttribute(colors, 3));
     return geo;
   }, []);
 
@@ -533,7 +953,91 @@ function StarField() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Country Borders — loaded from TopoJSON / GeoJSON
+// Deep Space Background — subtle nebula gradient sphere
+// ─────────────────────────────────────────────────────────────
+function DeepSpaceBackground() {
+  const materialRef = useRef<THREE.ShaderMaterial>(null);
+
+  const spaceUniforms = useMemo(() => ({
+    uTime: { value: 0 },
+  }), []);
+
+  useFrame((state) => {
+    if (materialRef.current) {
+      materialRef.current.uniforms.uTime.value = state.clock.elapsedTime;
+    }
+  });
+
+  return (
+    <mesh renderOrder={-10}>
+      <sphereGeometry args={[120, 32, 32]} />
+      <shaderMaterial
+        ref={materialRef}
+        uniforms={spaceUniforms}
+        side={THREE.BackSide}
+        depthWrite={false}
+        vertexShader={/* glsl */ `
+          varying vec3 vDirection;
+          void main() {
+            vDirection = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `}
+        fragmentShader={/* glsl */ `
+          uniform float uTime;
+          varying vec3 vDirection;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+          }
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = hash(i);
+            float b = hash(i + vec2(1.0, 0.0));
+            float c = hash(i + vec2(0.0, 1.0));
+            float d = hash(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          }
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            for (int i = 0; i < 4; i++) {
+              v += a * noise(p);
+              p *= 2.0;
+              a *= 0.5;
+            }
+            return v;
+          }
+
+          void main() {
+            vec3 dir = normalize(vDirection);
+            vec2 uv = vec2(atan(dir.z, dir.x) / 6.2831 + 0.5, asin(dir.y) / 3.14159 + 0.5);
+
+            // Deep space base color
+            vec3 space = vec3(0.003, 0.003, 0.012);
+
+            // Subtle nebula patches
+            float n1 = fbm(uv * 2.5 + 0.3);
+            float n2 = fbm(uv * 4.0 + 1.7);
+
+            vec3 nebula1 = vec3(0.06, 0.01, 0.10) * n1 * n1; // Purple
+            vec3 nebula2 = vec3(0.00, 0.03, 0.08) * n2 * n2; // Deep blue
+            vec3 nebula3 = vec3(0.04, 0.02, 0.0) * fbm(uv * 3.5 + 2.5) * 0.3; // Warm dust
+
+            space += nebula1 + nebula2 + nebula3;
+
+            gl_FragColor = vec4(space, 1.0);
+          }
+        `}
+      />
+    </mesh>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Country Borders — with glow effect for highlighted countries
 // ─────────────────────────────────────────────────────────────
 interface CountryBordersProps {
   hoveredCountry: string | null;
@@ -566,9 +1070,7 @@ function CountryBorders({ hoveredCountry, selectedCountry, mode }: CountryBorder
         console.error('Failed to fetch country borders:', err);
         setLoaded(true);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
   // Base border geometry (all countries)
@@ -590,8 +1092,47 @@ function CountryBorders({ hoveredCountry, selectedCountry, mode }: CountryBorder
     return createBorderGeometry([match]);
   }, [geoFeatures, hoveredCountry, selectedCountry]);
 
+  // Glow border — slightly elevated for depth effect
+  const glowGeometry = useMemo(() => {
+    const targetName = selectedCountry;
+    if (!targetName || geoFeatures.length === 0) return null;
+
+    const match = geoFeatures.find((f) => {
+      const name = f.properties?.name;
+      return name && targetName.toLowerCase().includes(name.toLowerCase());
+    });
+    if (!match) return null;
+
+    // Create geometry at slightly higher radius for glow layer
+    const GLOW_RADIUS = GLOBE_RADIUS * 1.003;
+    const positions: number[] = [];
+
+    const addRingGlow = (ring: number[][]) => {
+      for (let i = 0; i < ring.length - 1; i++) {
+        const [lng1, lat1] = ring[i];
+        const [lng2, lat2] = ring[i + 1];
+        const p1 = latLngToVector3(lat1, lng1, GLOW_RADIUS);
+        const p2 = latLngToVector3(lat2, lng2, GLOW_RADIUS);
+        positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+      }
+    };
+
+    const { geometry } = match;
+    if (geometry.type === 'Polygon') {
+      (geometry.coordinates as number[][][]).forEach((ring) => addRingGlow(ring));
+    } else if (geometry.type === 'MultiPolygon') {
+      (geometry.coordinates as number[][][][]).forEach((polygon) =>
+        polygon.forEach((ring) => addRingGlow(ring)),
+      );
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    return geo;
+  }, [geoFeatures, selectedCountry]);
+
   // Determine border opacity based on mode
-  const borderOpacity = mode === 'drc' ? 0.06 : mode === 'africa' ? 0.12 : 0.15;
+  const borderOpacity = mode === 'drc' ? 0.08 : mode === 'africa' ? 0.14 : 0.18;
 
   if (!baseGeometry) return null;
 
@@ -602,17 +1143,89 @@ function CountryBorders({ hoveredCountry, selectedCountry, mode }: CountryBorder
         <lineBasicMaterial color="#00f5ff" transparent opacity={borderOpacity} depthWrite={false} />
       </lineSegments>
 
-      {/* Highlighted / selected country border */}
-      {highlightGeometry && (
-        <lineSegments geometry={highlightGeometry} renderOrder={2}>
-          <lineBasicMaterial
-            color={selectedCountry ? '#10b981' : '#00f5ff'}
-            transparent
-            opacity={selectedCountry ? 0.7 : 0.5}
-            depthWrite={false}
-          />
-        </lineSegments>
+      {/* Hovered country border — cyan glow */}
+      {highlightGeometry && !selectedCountry && (
+        <>
+          <lineSegments geometry={highlightGeometry} renderOrder={2}>
+            <lineBasicMaterial
+              color="#00f5ff"
+              transparent
+              opacity={0.65}
+              depthWrite={false}
+            />
+          </lineSegments>
+          {/* Wider glow layer */}
+          <lineSegments geometry={highlightGeometry} renderOrder={2}>
+            <lineBasicMaterial
+              color="#00f5ff"
+              transparent
+              opacity={0.2}
+              depthWrite={false}
+              linewidth={2}
+            />
+          </lineSegments>
+        </>
       )}
+
+      {/* Selected country border — emerald glow with outer glow layer */}
+      {selectedCountry && highlightGeometry && (
+        <>
+          <lineSegments geometry={highlightGeometry} renderOrder={2}>
+            <lineBasicMaterial
+              color="#10b981"
+              transparent
+              opacity={0.85}
+              depthWrite={false}
+            />
+          </lineSegments>
+          {/* Outer glow at slightly higher radius */}
+          {glowGeometry && (
+            <lineSegments geometry={glowGeometry} renderOrder={2}>
+              <lineBasicMaterial
+                color="#10b981"
+                transparent
+                opacity={0.3}
+                depthWrite={false}
+              />
+            </lineSegments>
+          )}
+        </>
+      )}
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────
+// Country Surface Glow — subtle illumination under hovered/selected country
+// ─────────────────────────────────────────────────────────────
+interface CountrySurfaceGlowProps {
+  hoveredCountry: string | null;
+  selectedCountry: string | null;
+  countries: CountryData[];
+}
+
+function CountrySurfaceGlow({ hoveredCountry, selectedCountry, countries }: CountrySurfaceGlowProps) {
+  const targetName = selectedCountry || hoveredCountry;
+  const country = targetName ? countries.find((c) => c.name === targetName) : null;
+
+  if (!country) return null;
+
+  const pos = latLngToVector3(country.coords[0], country.coords[1], GLOBE_RADIUS * 1.002);
+  const isDRC = country.name === 'Democratic Republic of Congo';
+  const color = selectedCountry ? '#10b981' : '#00f5ff';
+
+  return (
+    <group position={pos}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0, isDRC ? 0.15 : 0.1, 32]} />
+        <meshBasicMaterial
+          color={color}
+          transparent
+          opacity={0.12}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+        />
+      </mesh>
     </group>
   );
 }
@@ -682,11 +1295,9 @@ function CountryMarkerDot({
   const [hovered, setHovered] = useState(false);
   const ringRef = useRef<THREE.Mesh>(null);
 
-  // Size depends on importance
   const markerSize = isDRC ? 0.045 : isAfrican ? 0.03 : 0.02;
   const color = isDRC ? '#10b981' : isAfrican ? '#00f5ff' : '#8b5cf6';
 
-  // Pulse animation for DRC
   useFrame((state) => {
     if (ringRef.current && isDRC) {
       const pulse = Math.sin(state.clock.elapsedTime * 2) * 0.008 + 0.05;
@@ -747,7 +1358,7 @@ function CountryMarkerDot({
         <Html distanceFactor={8} position={[0, markerSize * 3, 0]} center>
           <div
             style={{
-              background: 'rgba(5,5,16,0.85)',
+              background: 'rgba(5,5,16,0.88)',
               border: `1px solid ${color}`,
               borderRadius: 6,
               padding: '3px 8px',
@@ -756,7 +1367,7 @@ function CountryMarkerDot({
               fontFamily: 'monospace',
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
-              boxShadow: `0 0 8px ${color}66`,
+              boxShadow: `0 0 10px ${color}88`,
             }}
           >
             {country.name}
@@ -777,7 +1388,6 @@ interface ProvinceMarkersProps {
 }
 
 function ProvinceMarkers({ provinces, onProvinceClick, selectedProvince }: ProvinceMarkersProps) {
-  // Compute connections between nearby provinces
   const connections = useMemo(() => {
     const result: [number, number][] = [];
     for (let i = 0; i < provinces.length; i++) {
@@ -791,7 +1401,6 @@ function ProvinceMarkers({ provinces, onProvinceClick, selectedProvince }: Provi
     return result;
   }, [provinces]);
 
-  // Connection lines geometry
   const connectionGeometry = useMemo(() => {
     const positions: number[] = [];
     connections.forEach(([i, j]) => {
@@ -882,7 +1491,7 @@ function ProvinceMarkerDot({ province, isSelected, onClick }: ProvinceMarkerDotP
         <Html distanceFactor={6} position={[0, 0.08, 0]} center>
           <div
             style={{
-              background: 'rgba(5,5,16,0.85)',
+              background: 'rgba(5,5,16,0.88)',
               border: '1px solid #10b981',
               borderRadius: 6,
               padding: '3px 8px',
@@ -891,7 +1500,7 @@ function ProvinceMarkerDot({ province, isSelected, onClick }: ProvinceMarkerDotP
               fontFamily: 'monospace',
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
-              boxShadow: '0 0 8px #10b98166',
+              boxShadow: '0 0 10px #10b98188',
             }}
           >
             {province.name}
@@ -921,7 +1530,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
   const groupRef = useRef<THREE.Group>(null);
   const pulseGroupRef = useRef<THREE.Group>(null);
 
-  // Compute arcs
   const arcsData = useMemo(() => {
     if (!visible) return [];
 
@@ -940,20 +1548,18 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
       const bothActive = startNode.type === 'active' && endNode.type === 'active';
       const anyExpanding = startNode.type === 'expanding' || endNode.type === 'expanding';
 
-      let color = '#8b5cf6'; // violet for target-target
-      if (bothActive) color = '#00f5ff'; // cyan for active-active
-      else if (anyExpanding) color = '#10b981'; // emerald for expanding
+      let color = '#8b5cf6';
+      if (bothActive) color = '#00f5ff';
+      else if (anyExpanding) color = '#10b981';
 
       result.push({ points, curve, color, isActive: bothActive });
     });
     return result;
   }, [nodes, visible]);
 
-  // Create line objects for arcs
   useEffect(() => {
     if (!groupRef.current) return;
 
-    // Clear existing lines
     while (groupRef.current.children.length > 0) {
       const child = groupRef.current.children[0] as THREE.Line;
       groupRef.current.remove(child);
@@ -961,7 +1567,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
       (child.material as THREE.Material)?.dispose();
     }
 
-    // Add arc lines
     arcsData.forEach((arc) => {
       const geo = new THREE.BufferGeometry().setFromPoints(arc.points);
       const mat = new THREE.LineBasicMaterial({
@@ -975,7 +1580,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
     });
   }, [arcsData]);
 
-  // Create energy pulse spheres
   const pulseData = useMemo(() => {
     if (!visible) return [];
     const pulses: { curve: THREE.CatmullRomCurve3; progress: number; speed: number; color: string }[] = [];
@@ -993,7 +1597,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
     return pulses;
   }, [arcsData, visible]);
 
-  // Animate pulses
   useFrame((_, delta) => {
     if (!pulseGroupRef.current) return;
     pulseGroupRef.current.children.forEach((child, i) => {
@@ -1005,7 +1608,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
     });
   });
 
-  // Network node markers
   const nodeMarkers = useMemo(() => {
     return nodes.map((node) => {
       const pos = latLngToVector3(node.coords[0], node.coords[1], GLOBE_RADIUS * 1.015);
@@ -1019,10 +1621,8 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
 
   return (
     <group>
-      {/* Arc lines */}
       <group ref={groupRef} />
 
-      {/* Energy pulses traveling along arcs */}
       <group ref={pulseGroupRef}>
         {pulseData.map((pd, i) => (
           <mesh key={i}>
@@ -1032,7 +1632,6 @@ function NetworkRoutes({ nodes, visible }: NetworkRoutesProps) {
         ))}
       </group>
 
-      {/* Node markers with pulse rings for active hubs */}
       {nodeMarkers.map((m, i) => (
         <NetworkNodeMarker key={i} position={m.pos} size={m.size} color={m.color} name={m.name} type={m.type} />
       ))}
@@ -1094,7 +1693,7 @@ function NetworkNodeMarker({
         <Html distanceFactor={8} position={[0, size * 4, 0]} center>
           <div
             style={{
-              background: 'rgba(5,5,16,0.85)',
+              background: 'rgba(5,5,16,0.88)',
               border: `1px solid ${color}`,
               borderRadius: 6,
               padding: '3px 8px',
@@ -1103,7 +1702,7 @@ function NetworkNodeMarker({
               fontFamily: 'monospace',
               whiteSpace: 'nowrap',
               pointerEvents: 'none',
-              boxShadow: `0 0 8px ${color}66`,
+              boxShadow: `0 0 10px ${color}88`,
             }}
           >
             {name}
@@ -1138,7 +1737,6 @@ function CameraController({ focusCoords, mode }: CameraControllerProps) {
       targetPos.current.copy(direction.multiplyScalar(GLOBE_RADIUS + distance));
       isTransitioning.current = true;
     } else {
-      // Default position based on mode
       if (mode === 'drc') targetPos.current.set(0, 0, 3.5);
       else if (mode === 'africa') targetPos.current.set(0, 0, 4.2);
       else targetPos.current.set(0, 0, 5);
@@ -1160,7 +1758,7 @@ function CameraController({ focusCoords, mode }: CameraControllerProps) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Lights — ambient + directional sun
+// Lights — enhanced ambient + directional sun + fill lights
 // ─────────────────────────────────────────────────────────────
 function Lights() {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
@@ -1174,9 +1772,10 @@ function Lights() {
 
   return (
     <>
-      <ambientLight intensity={0.08} />
+      <ambientLight intensity={0.06} />
       <directionalLight ref={dirLightRef} intensity={1.5} color="#ffeedd" />
-      <pointLight position={[-5, -3, -5]} intensity={0.15} color="#8b5cf6" />
+      <pointLight position={[-5, -3, -5]} intensity={0.12} color="#8b5cf6" />
+      <pointLight position={[3, 5, 3]} intensity={0.08} color="#00f5ff" />
     </>
   );
 }
@@ -1198,7 +1797,6 @@ function SceneContent({
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null);
 
-  // Track selected country/province from click
   const handleCountryClick = useCallback(
     (country: CountryData) => {
       setSelectedCountry(country.name);
@@ -1220,6 +1818,9 @@ function SceneContent({
     <>
       <Lights />
 
+      {/* Deep space background */}
+      <DeepSpaceBackground />
+
       {/* Earth — wrapped in Suspense for texture loading */}
       <Suspense fallback={<FallbackSphere />}>
         <EarthSphere mode={mode} />
@@ -1230,12 +1831,19 @@ function SceneContent({
       </Suspense>
 
       <Atmosphere />
+      <OuterAtmosphereGlow />
       <StarField />
 
       <CountryBorders
         hoveredCountry={hoveredCountry}
         selectedCountry={selectedCountry}
         mode={mode}
+      />
+
+      <CountrySurfaceGlow
+        hoveredCountry={hoveredCountry}
+        selectedCountry={selectedCountry}
+        countries={countries}
       />
 
       <CountryMarkers
