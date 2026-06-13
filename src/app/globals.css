@@ -1,0 +1,289 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-neon-cyan: #00f5ff;
+  --color-neon-violet: #8b5cf6;
+  --color-neon-emerald: #10b981;
+  --color-neon-cyan-dim: #00f5ff33;
+  --color-neon-violet-dim: #8b5cf633;
+  --color-neon-emerald-dim: #10b98133;
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: #0a0a0f;
+  --foreground: #e8e8f0;
+  --card: #12121a;
+  --card-foreground: #e8e8f0;
+  --popover: #12121a;
+  --popover-foreground: #e8e8f0;
+  --primary: #00f5ff;
+  --primary-foreground: #0a0a0f;
+  --secondary: #1a1a2e;
+  --secondary-foreground: #e8e8f0;
+  --muted: #1a1a2e;
+  --muted-foreground: #8888aa;
+  --accent: #8b5cf6;
+  --accent-foreground: #e8e8f0;
+  --destructive: #ff4444;
+  --border: #2a2a40;
+  --input: #1a1a2e;
+  --ring: #00f5ff;
+  --chart-1: #00f5ff;
+  --chart-2: #8b5cf6;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #ef4444;
+  --sidebar: #0a0a0f;
+  --sidebar-foreground: #e8e8f0;
+  --sidebar-primary: #00f5ff;
+  --sidebar-primary-foreground: #0a0a0f;
+  --sidebar-accent: #1a1a2e;
+  --sidebar-accent-foreground: #e8e8f0;
+  --sidebar-border: #2a2a40;
+  --sidebar-ring: #00f5ff;
+}
+
+.dark {
+  --background: #0a0a0f;
+  --foreground: #e8e8f0;
+  --card: #12121a;
+  --card-foreground: #e8e8f0;
+  --popover: #12121a;
+  --popover-foreground: #e8e8f0;
+  --primary: #00f5ff;
+  --primary-foreground: #0a0a0f;
+  --secondary: #1a1a2e;
+  --secondary-foreground: #e8e8f0;
+  --muted: #1a1a2e;
+  --muted-foreground: #8888aa;
+  --accent: #8b5cf6;
+  --accent-foreground: #e8e8f0;
+  --destructive: #ff4444;
+  --border: #2a2a40;
+  --input: #1a1a2e;
+  --ring: #00f5ff;
+  --chart-1: #00f5ff;
+  --chart-2: #8b5cf6;
+  --chart-3: #10b981;
+  --chart-4: #f59e0b;
+  --chart-5: #ef4444;
+  --sidebar: #0a0a0f;
+  --sidebar-foreground: #e8e8f0;
+  --sidebar-primary: #00f5ff;
+  --sidebar-primary-foreground: #0a0a0f;
+  --sidebar-accent: #1a1a2e;
+  --sidebar-accent-foreground: #e8e8f0;
+  --sidebar-border: #2a2a40;
+  --sidebar-ring: #00f5ff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0a0f;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a40;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a50;
+}
+
+/* Glassmorphism */
+.glass {
+  background: rgba(18, 18, 26, 0.6);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-strong {
+  background: rgba(18, 18, 26, 0.85);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Neon glow effects */
+.glow-cyan {
+  box-shadow: 0 0 20px rgba(0, 245, 255, 0.3), 0 0 60px rgba(0, 245, 255, 0.1);
+}
+
+.glow-violet {
+  box-shadow: 0 0 20px rgba(139, 92, 246, 0.3), 0 0 60px rgba(139, 92, 246, 0.1);
+}
+
+.glow-emerald {
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3), 0 0 60px rgba(16, 185, 129, 0.1);
+}
+
+.glow-cyan-text {
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.5), 0 0 40px rgba(0, 245, 255, 0.2);
+}
+
+.glow-violet-text {
+  text-shadow: 0 0 10px rgba(139, 92, 246, 0.5), 0 0 40px rgba(139, 92, 246, 0.2);
+}
+
+.glow-emerald-text {
+  text-shadow: 0 0 10px rgba(16, 185, 129, 0.5), 0 0 40px rgba(16, 185, 129, 0.2);
+}
+
+/* Neon border glow */
+.border-glow-cyan {
+  border: 1px solid rgba(0, 245, 255, 0.3);
+  box-shadow: inset 0 0 20px rgba(0, 245, 255, 0.05), 0 0 20px rgba(0, 245, 255, 0.1);
+}
+
+.border-glow-violet {
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  box-shadow: inset 0 0 20px rgba(139, 92, 246, 0.05), 0 0 20px rgba(139, 92, 246, 0.1);
+}
+
+.border-glow-emerald {
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  box-shadow: inset 0 0 20px rgba(16, 185, 129, 0.05), 0 0 20px rgba(16, 185, 129, 0.1);
+}
+
+/* Gradient backgrounds */
+.gradient-cyan-violet {
+  background: linear-gradient(135deg, #00f5ff, #8b5cf6);
+}
+
+.gradient-violet-emerald {
+  background: linear-gradient(135deg, #8b5cf6, #10b981);
+}
+
+.gradient-cyan-emerald {
+  background: linear-gradient(135deg, #00f5ff, #10b981);
+}
+
+.gradient-tricolor {
+  background: linear-gradient(135deg, #00f5ff, #8b5cf6, #10b981);
+}
+
+/* Animated gradient border */
+@keyframes borderGlow {
+  0%, 100% { border-color: rgba(0, 245, 255, 0.3); }
+  33% { border-color: rgba(139, 92, 246, 0.3); }
+  66% { border-color: rgba(16, 185, 129, 0.3); }
+}
+
+.animate-border-glow {
+  animation: borderGlow 4s ease-in-out infinite;
+}
+
+/* Pulse glow */
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2s ease-in-out infinite;
+}
+
+/* Text morphing effect */
+@keyframes textFade {
+  0%, 20% { opacity: 1; transform: translateY(0); }
+  25%, 45% { opacity: 0; transform: translateY(-20px); }
+  50%, 70% { opacity: 1; transform: translateY(0); }
+  75%, 95% { opacity: 0; transform: translateY(20px); }
+}
+
+/* Floating animation */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Scan line effect */
+@keyframes scanLine {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+/* Grid background */
+.cyber-grid {
+  background-image: 
+    linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+/* Custom focus styles */
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #00f5ff !important;
+  box-shadow: 0 0 0 2px rgba(0, 245, 255, 0.2) !important;
+}
+
+/* Responsive fluid typography */
+.fluid-text-xs { font-size: clamp(0.65rem, 1vw, 0.75rem); }
+.fluid-text-sm { font-size: clamp(0.75rem, 1.2vw, 0.875rem); }
+.fluid-text-base { font-size: clamp(0.875rem, 1.4vw, 1rem); }
+.fluid-text-lg { font-size: clamp(1rem, 1.8vw, 1.125rem); }
+.fluid-text-xl { font-size: clamp(1.125rem, 2vw, 1.25rem); }
+.fluid-text-2xl { font-size: clamp(1.25rem, 2.5vw, 1.5rem); }
+.fluid-text-3xl { font-size: clamp(1.5rem, 3vw, 1.875rem); }
+.fluid-text-4xl { font-size: clamp(1.875rem, 4vw, 2.25rem); }
+.fluid-text-5xl { font-size: clamp(2.25rem, 5vw, 3rem); }
+.fluid-text-6xl { font-size: clamp(2.5rem, 6vw, 3.75rem); }
+.fluid-text-7xl { font-size: clamp(3rem, 7vw, 4.5rem); }

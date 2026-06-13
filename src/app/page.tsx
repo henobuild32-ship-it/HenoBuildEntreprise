@@ -1,0 +1,245 @@
+'use client';
+
+import { useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Language, t, languageNames, languageFlags } from '@/lib/i18n';
+import ParticleCanvas from '@/components/henobuild/ParticleCanvas';
+import HeroTab from '@/components/henobuild/HeroTab';
+import EcosystemTab from '@/components/henobuild/EcosystemTab';
+import BiographyTab from '@/components/henobuild/BiographyTab';
+import BlueprintTab from '@/components/henobuild/BlueprintTab';
+import ContactTab from '@/components/henobuild/ContactTab';
+import {
+  Zap, Globe, User, FileCode, Phone, ChevronDown, Menu, X
+} from 'lucide-react';
+
+const tabConfig = [
+  { key: 'nav.home', icon: Zap, color: 'text-neon-cyan' },
+  { key: 'nav.ecosystem', icon: Globe, color: 'text-neon-emerald' },
+  { key: 'nav.biography', icon: User, color: 'text-neon-violet' },
+  { key: 'nav.blueprint', icon: FileCode, color: 'text-neon-cyan' },
+  { key: 'nav.contact', icon: Phone, color: 'text-neon-emerald' },
+];
+
+const languages: Language[] = ['en', 'fr', 'ln', 'sw'];
+
+function getSavedLanguage(): Language {
+  if (typeof window !== 'undefined') {
+    const saved = localStorage.getItem('henobuild-lang') as Language | null;
+    if (saved && languages.includes(saved)) return saved;
+  }
+  return 'en';
+}
+
+export default function Home() {
+  const [activeTab, setActiveTab] = useState(0);
+  const [lang, setLang] = useState<Language>(getSavedLanguage);
+  const [showLangMenu, setShowLangMenu] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+
+  const changeLang = (newLang: Language) => {
+    setLang(newLang);
+    localStorage.setItem('henobuild-lang', newLang);
+    setShowLangMenu(false);
+  };
+
+  const navigateTo = (tab: number) => {
+    setActiveTab(tab);
+    setShowMobileMenu(false);
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background cyber-grid">
+      {/* Particle Background */}
+      <ParticleCanvas />
+
+      {/* Navigation Header */}
+      <header className="relative z-20 glass-strong border-b border-border/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 sm:h-18">
+            {/* Logo */}
+            <button
+              onClick={() => navigateTo(0)}
+              className="flex items-center gap-3 group"
+            >
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg overflow-hidden border border-neon-cyan/30 group-hover:border-neon-cyan/60 transition-colors">
+                <img
+                  src="/henobuild-logo.png"
+                  alt="HenoBuild"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="fluid-text-lg font-bold bg-clip-text text-transparent gradient-cyan-violet hidden sm:inline">
+                HenoBuild
+              </span>
+            </button>
+
+            {/* Desktop Nav */}
+            <nav className="hidden md:flex items-center gap-1">
+              {tabConfig.map((tab, idx) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === idx;
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => navigateTo(idx)}
+                    className={`relative px-4 py-2 rounded-xl fluid-text-sm font-medium transition-all duration-300 flex items-center gap-2 ${
+                      isActive
+                        ? 'text-neon-cyan'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className={`w-4 h-4 ${isActive ? tab.color : ''}`} />
+                    {t(lang, tab.key)}
+                    {isActive && (
+                      <motion.div
+                        layoutId="activeTab"
+                        className="absolute inset-0 glass rounded-xl border-glow-cyan"
+                        transition={{ type: 'spring', duration: 0.5, bounce: 0.2 }}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Right side: Language + Mobile Menu */}
+            <div className="flex items-center gap-2">
+              {/* Language Selector */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowLangMenu(!showLangMenu)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass hover:bg-white/5 transition-colors fluid-text-sm"
+                >
+                  <span>{languageFlags[lang]}</span>
+                  <span className="hidden sm:inline text-muted-foreground">{languageNames[lang]}</span>
+                  <ChevronDown className={`w-3 h-3 text-muted-foreground transition-transform ${showLangMenu ? 'rotate-180' : ''}`} />
+                </button>
+
+                <AnimatePresence>
+                  {showLangMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                      className="absolute right-0 mt-2 w-44 glass-strong rounded-xl overflow-hidden border-glow-cyan z-50"
+                    >
+                      {languages.map(l => (
+                        <button
+                          key={l}
+                          onClick={() => changeLang(l)}
+                          className={`w-full flex items-center gap-2 px-4 py-2.5 fluid-text-sm hover:bg-white/5 transition-colors ${
+                            lang === l ? 'text-neon-cyan bg-neon-cyan/5' : 'text-foreground'
+                          }`}
+                        >
+                          <span>{languageFlags[l]}</span>
+                          <span>{languageNames[l]}</span>
+                          {lang === l && (
+                            <span className="ml-auto w-1.5 h-1.5 rounded-full bg-neon-cyan" />
+                          )}
+                        </button>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {/* Mobile menu button */}
+              <button
+                onClick={() => setShowMobileMenu(!showMobileMenu)}
+                className="md:hidden p-2 rounded-xl glass hover:bg-white/5 transition-colors"
+              >
+                {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Nav */}
+        <AnimatePresence>
+          {showMobileMenu && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="md:hidden border-t border-border/50 overflow-hidden"
+            >
+              <div className="px-4 py-3 space-y-1">
+                {tabConfig.map((tab, idx) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === idx;
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => navigateTo(idx)}
+                      className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl fluid-text-sm font-medium transition-all ${
+                        isActive
+                          ? 'glass border-glow-cyan text-neon-cyan'
+                          : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${isActive ? tab.color : ''}`} />
+                      {t(lang, tab.key)}
+                    </button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 relative">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.4, ease: 'easeInOut' }}
+            className="relative z-10"
+          >
+            {activeTab === 0 && <HeroTab lang={lang} onNavigate={navigateTo} />}
+            {activeTab === 1 && <EcosystemTab lang={lang} />}
+            {activeTab === 2 && <BiographyTab lang={lang} />}
+            {activeTab === 3 && <BlueprintTab lang={lang} />}
+            {activeTab === 4 && <ContactTab lang={lang} />}
+          </motion.div>
+        </AnimatePresence>
+      </main>
+
+      {/* Footer */}
+      <footer className="relative z-20 glass-strong border-t border-border/50 mt-auto">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+            <div className="flex items-center gap-3">
+              <div className="w-7 h-7 rounded overflow-hidden border border-neon-cyan/30">
+                <img src="/henobuild-logo.png" alt="HenoBuild" className="w-full h-full object-contain" />
+              </div>
+              <div>
+                <p className="fluid-text-xs font-mono text-muted-foreground">
+                  &copy; {new Date().getFullYear()} HenoBuild. {t(lang, 'footer.rights')}
+                </p>
+                <p className="fluid-text-xs font-mono text-neon-cyan/60">
+                  {t(lang, 'footer.founder')}
+                </p>
+              </div>
+            </div>
+            <p className="fluid-text-xs font-mono text-muted-foreground italic">
+              {t(lang, 'footer.tagline')}
+            </p>
+          </div>
+        </div>
+      </footer>
+
+      {/* Click-away handler for language menu */}
+      {showLangMenu && (
+        <div
+          className="fixed inset-0 z-10"
+          onClick={() => setShowLangMenu(false)}
+        />
+      )}
+    </div>
+  );
+}
