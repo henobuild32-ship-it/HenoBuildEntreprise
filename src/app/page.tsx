@@ -90,7 +90,7 @@ export default function Home() {
               </button>
 
               {/* Desktop Nav */}
-              <nav className="hidden md:flex items-center gap-1">
+              <nav className="hidden lg:flex items-center gap-1">
                 {tabConfig.map((tab, idx) => {
                   const Icon = tab.icon;
                   const isActive = activeTab === idx;
@@ -177,7 +177,7 @@ export default function Home() {
                 {/* Mobile menu button */}
                 <button
                   onClick={() => setShowMobileMenu(!showMobileMenu)}
-                  className="md:hidden p-2 rounded-xl glass hover:bg-white/5 transition-colors"
+                  className="lg:hidden p-2 rounded-xl glass hover:bg-white/5 transition-colors"
                 >
                   {showMobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                 </button>
@@ -192,7 +192,7 @@ export default function Home() {
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
-                className="md:hidden border-t border-border/50 overflow-hidden"
+                className="lg:hidden border-t border-border/50 overflow-hidden"
               >
                 <div className="px-4 py-3 space-y-1">
                   {tabConfig.map((tab, idx) => {
@@ -261,9 +261,9 @@ export default function Home() {
         </main>
 
         {/* Footer */}
-        <footer className="relative z-20 glass-strong border-t border-border/50 mt-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+        <footer className="relative z-20 glass-strong border-t border-border/50 mt-auto safe-bottom">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-6">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-2 text-center sm:text-left">
               <div className="flex items-center gap-3">
                 <div className="w-7 h-7 rounded overflow-hidden border border-neon-cyan/30">
                   <img src="/henobuild-logo.png" alt="HenoBuild" className="w-full h-full object-contain" />

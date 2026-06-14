@@ -124,12 +124,21 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Prevent overscroll bounce on iOS */
+    overscroll-behavior: none;
+    /* Smooth touch scrolling */
+    -webkit-overflow-scrolling: touch;
+  }
+  /* Fix mobile viewport height (100vh issues on iOS Safari) */
+  html {
+    height: -webkit-fill-available;
   }
 }
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: #0a0a0f;
@@ -139,6 +148,29 @@
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
+  background: #3a3a50;
+}
+
+/* Thin scrollbar for mobile */
+@media (max-width: 640px) {
+  ::-webkit-scrollbar {
+    width: 3px;
+    height: 3px;
+  }
+}
+
+/* Custom scrollbar class for panels */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #2a2a40;
+  border-radius: 2px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: #3a3a50;
 }
 
@@ -268,6 +300,19 @@
   background-size: 50px 50px;
 }
 
+/* Responsive fluid typography — mobile-first with clamp */
+.fluid-text-xs { font-size: clamp(0.6rem, 1vw + 0.3rem, 0.75rem); }
+.fluid-text-sm { font-size: clamp(0.7rem, 1.1vw + 0.35rem, 0.875rem); }
+.fluid-text-base { font-size: clamp(0.8rem, 1.3vw + 0.35rem, 1rem); }
+.fluid-text-lg { font-size: clamp(0.9rem, 1.6vw + 0.35rem, 1.125rem); }
+.fluid-text-xl { font-size: clamp(1rem, 1.8vw + 0.4rem, 1.25rem); }
+.fluid-text-2xl { font-size: clamp(1.1rem, 2.2vw + 0.4rem, 1.5rem); }
+.fluid-text-3xl { font-size: clamp(1.25rem, 2.8vw + 0.4rem, 1.875rem); }
+.fluid-text-4xl { font-size: clamp(1.4rem, 3.5vw + 0.5rem, 2.25rem); }
+.fluid-text-5xl { font-size: clamp(1.6rem, 4.5vw + 0.5rem, 3rem); }
+.fluid-text-6xl { font-size: clamp(1.8rem, 5.5vw + 0.5rem, 3.75rem); }
+.fluid-text-7xl { font-size: clamp(2rem, 6.5vw + 0.5rem, 4.5rem); }
+
 /* Custom focus styles */
 input:focus, textarea:focus, select:focus {
   outline: none;
@@ -275,15 +320,111 @@ input:focus, textarea:focus, select:focus {
   box-shadow: 0 0 0 2px rgba(0, 245, 255, 0.2) !important;
 }
 
-/* Responsive fluid typography */
-.fluid-text-xs { font-size: clamp(0.65rem, 1vw, 0.75rem); }
-.fluid-text-sm { font-size: clamp(0.75rem, 1.2vw, 0.875rem); }
-.fluid-text-base { font-size: clamp(0.875rem, 1.4vw, 1rem); }
-.fluid-text-lg { font-size: clamp(1rem, 1.8vw, 1.125rem); }
-.fluid-text-xl { font-size: clamp(1.125rem, 2vw, 1.25rem); }
-.fluid-text-2xl { font-size: clamp(1.25rem, 2.5vw, 1.5rem); }
-.fluid-text-3xl { font-size: clamp(1.5rem, 3vw, 1.875rem); }
-.fluid-text-4xl { font-size: clamp(1.875rem, 4vw, 2.25rem); }
-.fluid-text-5xl { font-size: clamp(2.25rem, 5vw, 3rem); }
-.fluid-text-6xl { font-size: clamp(2.5rem, 6vw, 3.75rem); }
-.fluid-text-7xl { font-size: clamp(3rem, 7vw, 4.5rem); }
+/* ─── Responsive & Mobile Utilities ─── */
+
+/* Safe area padding for iOS devices with notch */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.safe-left {
+  padding-left: env(safe-area-inset-left, 0px);
+}
+.safe-right {
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.safe-all {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+/* Touch-friendly minimum target size (44px per Apple HIG) */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Mobile panel — full screen on small devices, slides up from bottom */
+@media (max-width: 639px) {
+  .mobile-panel-bottom {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    width: 100% !important;
+    max-height: 70vh !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+  }
+}
+
+/* Desktop panel — fixed width, slides from side */
+@media (min-width: 640px) {
+  .desktop-panel-right {
+    width: 400px !important;
+  }
+  .desktop-panel-left {
+    width: 380px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .desktop-panel-right {
+    width: 440px !important;
+  }
+  .desktop-panel-left {
+    width: 400px !important;
+  }
+}
+
+/* Mobile-friendly gap/spacing */
+.mobile-safe-px {
+  padding-left: max(1rem, env(safe-area-inset-left, 1rem));
+  padding-right: max(1rem, env(safe-area-inset-right, 1rem));
+}
+
+/* Prevent text selection on interactive elements for mobile */
+button, a, [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Allow text selection in content areas */
+p, span:not([role="button"]), div:not([role="button"]), input, textarea {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/* Gradient shift animation */
+@keyframes gradientShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Mobile landscape: reduce viewport height issues */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mobile-landscape-compact {
+    padding-top: 0.5rem !important;
+    padding-bottom: 0.5rem !important;
+  }
+  .mobile-landscape-hide {
+    display: none !important;
+  }
+}
+
+/* High DPI screens: ensure crisp rendering */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  .glass, .glass-strong {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Tablet-specific adjustments */
+@media (min-width: 640px) and (max-width: 1024px) {
+  .tablet-grid-2 {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}

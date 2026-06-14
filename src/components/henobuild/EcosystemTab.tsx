@@ -88,7 +88,7 @@ export default function EcosystemTab({ lang }: EcosystemTabProps) {
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
   return (
-    <div className="relative z-10 min-h-[85vh] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <div className="relative z-10 min-h-[80vh] sm:min-h-[85vh] px-4 sm:px-6 lg:px-8 py-6 sm:py-12 safe-bottom">
       {/* Header */}
       <motion.div
         initial={{ y: 20, opacity: 0 }}
@@ -187,7 +187,7 @@ export default function EcosystemTab({ lang }: EcosystemTabProps) {
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
               transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 h-full w-full sm:w-[480px] lg:w-[540px] glass-strong z-50 overflow-y-auto"
+              className="fixed right-0 top-0 h-full w-full sm:w-[480px] lg:w-[540px] glass-strong z-50 overflow-y-auto custom-scrollbar safe-top"
             >
               <div className="p-6 sm:p-8">
                 {/* Close button */}

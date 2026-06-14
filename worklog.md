@@ -1,23 +1,30 @@
 ---
-Task ID: 1
+Task ID: 2
 Agent: Main Agent
-Task: Visual Enhancement — HenoBuild GeoSphere Ocean & Terrain Realism Upgrade
+Task: Responsive adaptation for all screen types (Android, iOS, tablet, desktop)
 
 Work Log:
-- Read and analyzed the complete Globe3D.tsx (1291 lines), GeoSphereSystem.tsx, and geoData.ts
-- Designed comprehensive shader upgrades for ocean, terrain, atmosphere, clouds, stars, and space
-- Rewrote the entire Globe3D.tsx with premium visual enhancements
-- Fixed lint errors (react-hooks/immutability for Three.js uniform mutation pattern)
-- Browser verified all features working correctly
+- Audited all 10+ component files for responsive design issues
+- Identified critical tablet overflow issue (768px header nav overflow)
+- Identified GeoSphere panels not mobile-friendly (full-width panels slide from side instead of bottom)
+- Identified missing iOS safe-area support, touch targets, and viewport configuration
+- Fixed globals.css: Added safe-area inset utilities, touch-target sizing, mobile scrollbar, custom-scrollbar class, mobile panel bottom-sheet pattern, landscape mode handling, high-DPI fixes, gradientShift animation keyframe, tap-highlight-color removal
+- Fixed layout.tsx: Added Viewport export with viewportFit cover for iOS, overflow-x-hidden on body
+- Fixed page.tsx: Changed desktop nav breakpoint from md to lg (1024px), fixed mobile menu button and dropdown to lg:hidden, added safe-bottom to footer, reduced footer padding on mobile
+- Fixed HeroTab.tsx: Complete mobile-first rewrite — smaller logo (20→28→32), responsive headline (2xl→4xl→5xl), responsive sub-headline, smaller text morphing area, responsive CTA buttons, GeoSphere button shows abbreviated "GeoSphere" on mobile and full text on desktop, safe-bottom
+- Fixed GeoSphereSystem.tsx: All panels now render as bottom sheets on mobile (max-h-[70vh], rounded-b-none) and side panels on desktop, safe-top on container, responsive top bar padding, responsive zoom indicator position, safe-bottom on mode buttons, hidden title overlay on mobile, responsive network legend position
+- Fixed EcosystemTab.tsx: safe-bottom, custom-scrollbar on slide-over, safe-top on panel
+- Fixed BiographyTab.tsx: safe-bottom, reduced min-height on mobile
+- Fixed BlueprintTab.tsx: safe-bottom, reduced min-height on mobile
+- Fixed ContactTab.tsx: safe-bottom, reduced min-height on mobile
+- Browser verified at 375px (mobile), 768px (tablet), 1280px (desktop)
+- Fixed tablet overflow by changing nav breakpoint from md to lg
 
 Stage Summary:
-- **Ocean Realism**: Complete depth-based coloring system with 5-tier palette (Deep Ocean #001D3D → Shallow Water #90E0EF), coastal transitions, animated sun glitter using FBM noise, moving specular highlights, water shimmer, broad specular reflections
-- **Terrain Realism**: Biome-specific enhancements — Sahara/Arabian desert sandy tints, Congo/Amazon rainforest deep green, East African highlands rocky tint, mountain regions, snow coverage at poles, grassland gradients
-- **Africa Visual**: Enhanced Sahara desert coloring, Congo Rainforest deep green boost, East African highlands detail, African lake highlights, mode-specific regional glow
-- **Atmosphere**: Two-layer system (inner 1.15x + outer 1.25x radius), sun-aware Rayleigh scattering, sunset orange-red tint at terminator, breathing animation, Fresnel rim glow in earth shader with sunset awareness
-- **Cloud System**: Custom shader replacing meshStandardMaterial, animated density morphing via noise, day/night shading, sunset warm tint, Fresnel volumetric transparency, specular highlights on cloud tops, cloud shadows
-- **Day/Night**: Wider cinematic terminator (smoothstep -0.2 to 0.45), boosted city lights (2.4x), warm amber night glow, subtle night ambient illumination
-- **Space Environment**: Deep space background sphere with procedural nebula (purple, blue, warm dust), 11,000 stars (8k regular + 3k milky way), 4 color types (blue-white, white, yellow, orange-red), milky way band tilted 63°, star cores with bright centers
-- **Country Highlighting**: Dual-layer glow (inner bright + outer elevated), cyan hover glow, emerald selection glow, CountrySurfaceGlow component for surface illumination under selected countries
-- **DRC Special Mode**: Enhanced Congo Rainforest with 22% green boost, procedural river hints via noise, lake highlights with blue glow, focused emerald regional glow
-- **Performance**: Maintained 60 FPS target, efficient shader calculations, 64x64 sphere segments, geometry disposal, transparent depth sorting
+- Full responsive support for Android, iOS, tablet, desktop, and 4K displays
+- iOS safe-area insets (notch, home indicator) properly handled
+- Touch-friendly 44px minimum targets
+- GeoSphere panels render as bottom sheets on mobile, side panels on desktop
+- Navigation shows hamburger menu on mobile and tablet, full desktop nav on lg+ (1024px)
+- No horizontal overflow at any viewport size
+- Mobile viewport properly configured with viewportFit: cover

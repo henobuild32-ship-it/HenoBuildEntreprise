@@ -211,7 +211,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
   }, [mode]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#050510] overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#050510] overflow-hidden safe-top">
       {/* 3D Globe Background */}
       <Globe3D
         mode={mode}
@@ -225,7 +225,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
       />
 
       {/* ─── Top Bar ──────────────────────────────────────── */}
-      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-4 sm:px-6 py-3">
+      <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between px-3 sm:px-6 py-2 sm:py-3 safe-top">
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={mode === 'world' ? exitGeoSphere : goBack}
@@ -277,7 +277,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
       </div>
 
       {/* ─── Zoom Level Indicator ─────────────────────────── */}
-      <div className="absolute top-16 left-4 z-20">
+      <div className="absolute top-14 sm:top-16 left-3 sm:left-4 z-20">
         <div className="glass rounded-xl px-3 py-2 border-glow-cyan">
           <div className="flex items-center gap-2">
             <Layers className="w-3.5 h-3.5 text-neon-cyan" />
@@ -343,7 +343,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
       </AnimatePresence>
 
       {/* ─── Mode Navigation Buttons ──────────────────────── */}
-      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3">
+      <div className="absolute bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 safe-bottom">
         {mode === 'world' && (
           <motion.button
             initial={{ y: 20, opacity: 0 }}
@@ -385,7 +385,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 400, opacity: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="absolute top-20 right-4 bottom-24 w-full sm:w-[400px] z-30 glass-strong rounded-2xl border-glow-cyan overflow-y-auto custom-scrollbar"
+            className="absolute sm:top-20 sm:right-4 sm:bottom-24 sm:w-[400px] lg:sm:w-[440px] z-30 glass-strong rounded-2xl sm:rounded-2xl rounded-b-none border-glow-cyan overflow-y-auto custom-scrollbar fixed bottom-0 left-0 right-0 sm:static max-h-[70vh] sm:max-h-none sm:h-auto"
           >
             <div className="p-5">
               {/* Header */}
@@ -443,7 +443,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 400, opacity: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="absolute top-20 right-4 bottom-24 w-full sm:w-[400px] z-30 glass-strong rounded-2xl border-glow-emerald overflow-y-auto custom-scrollbar"
+            className="absolute sm:top-20 sm:right-4 sm:bottom-24 sm:w-[400px] z-30 glass-strong rounded-2xl sm:rounded-2xl rounded-b-none border-glow-emerald overflow-y-auto custom-scrollbar fixed bottom-0 left-0 right-0 sm:static max-h-[70vh] sm:max-h-none sm:h-auto"
           >
             <div className="p-5">
               {/* Header */}
@@ -512,7 +512,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -400, opacity: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-            className="absolute top-20 left-4 bottom-24 w-full sm:w-[380px] z-30 glass-strong rounded-2xl border-glow-violet overflow-y-auto custom-scrollbar"
+            className="absolute sm:top-20 sm:left-4 sm:bottom-24 sm:w-[380px] lg:sm:w-[400px] z-30 glass-strong rounded-2xl sm:rounded-2xl rounded-b-none border-glow-violet overflow-y-auto custom-scrollbar fixed bottom-0 left-0 right-0 sm:static max-h-[70vh] sm:max-h-none sm:h-auto"
           >
             <div className="p-5">
               <div className="flex items-center justify-between mb-5">
@@ -555,7 +555,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
             initial={{ x: -400, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -400, opacity: 0 }}
-            className="absolute top-20 left-4 bottom-24 w-full sm:w-[320px] z-20 glass-strong rounded-2xl border-glow-emerald overflow-y-auto custom-scrollbar"
+            className="absolute sm:top-20 sm:left-4 sm:bottom-24 sm:w-[320px] z-20 glass-strong rounded-2xl sm:rounded-2xl rounded-b-none border-glow-emerald overflow-y-auto custom-scrollbar fixed bottom-0 left-0 right-0 sm:static max-h-[70vh] sm:max-h-none sm:h-auto"
           >
             <div className="p-4">
               <h3 className="fluid-text-sm font-bold text-neon-emerald mb-3 flex items-center gap-2">
@@ -595,7 +595,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
             initial={{ y: 20, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 20, opacity: 0 }}
-            className="absolute bottom-20 right-4 z-30 glass rounded-xl p-3 border-glow-emerald"
+            className="absolute bottom-16 sm:bottom-20 right-3 sm:right-4 z-30 glass rounded-xl p-3 border-glow-emerald"
           >
             <h4 className="fluid-text-xs font-mono text-neon-emerald mb-2 uppercase tracking-wider">HenoBuild Network</h4>
             <div className="space-y-1.5">
@@ -617,7 +617,7 @@ export default function GeoSphereSystem({ lang, onBack }: GeoSphereSystemProps) 
       </AnimatePresence>
 
       {/* ─── Title Overlay ────────────────────────────────── */}
-      <div className="absolute bottom-20 left-4 z-20">
+      <div className="absolute bottom-16 sm:bottom-20 left-3 sm:left-4 z-20 hidden sm:block">
         <motion.div
           initial={{ y: 20, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}

@@ -24,7 +24,7 @@ const roles = [
 
 export default function BiographyTab({ lang }: BiographyTabProps) {
   return (
-    <div className="relative z-10 min-h-[85vh] px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <div className="relative z-10 min-h-[80vh] sm:min-h-[85vh] px-4 sm:px-6 lg:px-8 py-6 sm:py-12 safe-bottom">
       {/* Header */}
       <motion.div
         initial={{ y: 20, opacity: 0 }}
