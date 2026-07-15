@@ -10,6 +10,7 @@ import EcosystemTab from '@/components/henobuild/EcosystemTab';
 import BiographyTab from '@/components/henobuild/BiographyTab';
 import BlueprintTab from '@/components/henobuild/BlueprintTab';
 import ContactTab from '@/components/henobuild/ContactTab';
+import AiAssistant from '@/components/henobuild/AiAssistant';
 import dynamic from 'next/dynamic';
 
 const GeoSphereSystem = dynamic(() => import('@/components/henobuild/geosphere/GeoSphereSystem'), { ssr: false });

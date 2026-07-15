@@ -2,29 +2,34 @@
 
 import { motion } from 'framer-motion';
 import { Language, t } from '@/lib/i18n';
-import { Phone, Mail, Send, CheckCircle, Loader2 } from 'lucide-react';
+import { Phone, Mail, Send, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useState } from 'react';
+import { submitContact } from '@/app/actions/contact';
 
 interface ContactTabProps {
   lang: Language;
 }
 
 export default function ContactTab({ lang }: ContactTabProps) {
-  const [formState, setFormState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [formState, setFormState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormState('sending');
-    
-    // Simulate sending
-    setTimeout(() => {
+
+    const result = await submitContact({ ...form, lang });
+
+    if (result.ok) {
       setFormState('sent');
       setTimeout(() => {
         setFormState('idle');
         setForm({ name: '', email: '', subject: '', message: '' });
       }, 3000);
-    }, 2000);
+    } else {
+      setFormState('error');
+      setTimeout(() => setFormState('idle'), 3500);
+    }
   };
 
   const updateField = (field: string, value: string) => {
@@ -167,12 +172,14 @@ export default function ContactTab({ lang }: ContactTabProps) {
 
             <button
               type="submit"
-              disabled={formState !== 'idle'}
+              disabled={formState === 'sending' || formState === 'sent'}
               className={`w-full flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold fluid-text-base transition-all duration-300 ${
                 formState === 'idle'
                   ? 'gradient-cyan-violet text-background hover:opacity-90'
                   : formState === 'sending'
                   ? 'glass border-glow-cyan text-neon-cyan'
+                  : formState === 'error'
+                  ? 'glass border border-red-500/50 text-red-400'
                   : 'gradient-cyan-emerald text-background'
               }`}
             >
@@ -192,6 +199,12 @@ export default function ContactTab({ lang }: ContactTabProps) {
                 <>
                   {t(lang, 'contact.form.sent')}
                   <CheckCircle className="w-4 h-4" />
+                </>
+              )}
+              {formState === 'error' && (
+                <>
+                  {t(lang, 'contact.form.error')}
+                  <AlertCircle className="w-4 h-4" />
                 </>
               )}
             </button>

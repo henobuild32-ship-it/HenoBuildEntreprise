@@ -140,7 +140,26 @@ type TranslationKeys = {
   'contact.form.sending': string;
   'contact.form.sent': string;
   'contact.form.success': string;
-  
+  'contact.form.error': string;
+
+  // Projects Tab
+  'nav.projects': string;
+  'projects.title': string;
+  'projects.subtitle': string;
+  'projects.all': string;
+  'projects.viewLive': string;
+  'projects.status.live': string;
+  'projects.status.development': string;
+  'projects.status.concept': string;
+
+  // AI Assistant
+  'assistant.title': string;
+  'assistant.subtitle': string;
+  'assistant.open': string;
+  'assistant.placeholder': string;
+  'assistant.greeting': string;
+  'assistant.error': string;
+
   // Footer
   'footer.rights': string;
   'footer.founder': string;
@@ -268,6 +287,23 @@ const translations: Record<Language, TranslationKeys> = {
     'contact.form.sending': 'Transmitting...',
     'contact.form.sent': 'Transmitted!',
     'contact.form.success': 'Your message has been securely transmitted to HenoBuild.',
+    'contact.form.error': 'Transmission Failed',
+
+    'nav.projects': 'Projects',
+    'projects.title': 'Deployed Projects',
+    'projects.subtitle': 'A selection of systems engineered and shipped across the HenoBuild ecosystem.',
+    'projects.all': 'All',
+    'projects.viewLive': 'View Live',
+    'projects.status.live': 'Live',
+    'projects.status.development': 'In Development',
+    'projects.status.concept': 'Concept',
+
+    'assistant.title': 'HenoBuild Assistant',
+    'assistant.subtitle': 'Ask me anything about HenoBuild',
+    'assistant.open': 'Open assistant',
+    'assistant.placeholder': 'Type your message...',
+    'assistant.greeting': "Hello! I'm the HenoBuild assistant. Ask me about our projects, services, or how to start a project with Henock.",
+    'assistant.error': 'Something went wrong. Please try again.',
     
     'footer.rights': 'All rights reserved.',
     'footer.founder': 'Founded by Henock Aduma Omokoko',
@@ -394,6 +430,23 @@ const translations: Record<Language, TranslationKeys> = {
     'contact.form.sending': 'Transmission...',
     'contact.form.sent': 'Transmis !',
     'contact.form.success': 'Votre message a été transmis en toute sécurité à HenoBuild.',
+    'contact.form.error': 'Échec de la transmission',
+
+    'nav.projects': 'Projets',
+    'projects.title': 'Projets Déployés',
+    'projects.subtitle': "Une sélection de systèmes conçus et livrés au sein de l'écosystème HenoBuild.",
+    'projects.all': 'Tous',
+    'projects.viewLive': 'Voir en ligne',
+    'projects.status.live': 'En ligne',
+    'projects.status.development': 'En développement',
+    'projects.status.concept': 'Concept',
+
+    'assistant.title': 'Assistant HenoBuild',
+    'assistant.subtitle': 'Posez-moi vos questions sur HenoBuild',
+    'assistant.open': "Ouvrir l'assistant",
+    'assistant.placeholder': 'Écrivez votre message...',
+    'assistant.greeting': "Bonjour ! Je suis l'assistant HenoBuild. Posez-moi des questions sur nos projets, nos services ou comment démarrer un projet avec Henock.",
+    'assistant.error': "Une erreur s'est produite. Veuillez réessayer.",
     
     'footer.rights': 'Tous droits réservés.',
     'footer.founder': 'Fondé par Henock Aduma Omokoko',
@@ -520,6 +573,23 @@ const translations: Record<Language, TranslationKeys> = {
     'contact.form.sending': 'Transmission...',
     'contact.form.sent': 'Etransmi!',
     'contact.form.success': 'Message na yo etransmi na sécurité na HenoBuild.',
+    'contact.form.error': 'Transmission elongi te',
+
+    'nav.projects': 'Misala',
+    'projects.title': 'Misala Esalema',
+    'projects.subtitle': 'Ndambo ya ba systèmes oyo esalema mpe ebimisami na kati ya écosystème HenoBuild.',
+    'projects.all': 'Nyonso',
+    'projects.viewLive': 'Tala na ligne',
+    'projects.status.live': 'Na ligne',
+    'projects.status.development': 'Ezali kosalema',
+    'projects.status.concept': 'Concept',
+
+    'assistant.title': 'Mosungi HenoBuild',
+    'assistant.subtitle': 'Tuna ngai nyonso na ntina ya HenoBuild',
+    'assistant.open': 'Fungola mosungi',
+    'assistant.placeholder': 'Koma message na yo...',
+    'assistant.greeting': 'Mbote! Nazali mosungi ya HenoBuild. Tuna ngai na ntina ya misala na biso, ba services, to ndenge ya kobanda projet na Henock.',
+    'assistant.error': 'Likambo esalemi mabe. Meka lisusu.',
     
     'footer.rights': 'Ba droits nyonso e réservé.',
     'footer.founder': 'Efandi na Henock Aduma Omokoko',
@@ -646,6 +716,23 @@ const translations: Record<Language, TranslationKeys> = {
     'contact.form.sending': 'Inatuma...',
     'contact.form.sent': 'Imetumwa!',
     'contact.form.success': 'Ujumbe wako umetumwa kwa usalama kwa HenoBuild.',
+    'contact.form.error': 'Utumaji umeshindwa',
+
+    'nav.projects': 'Miradi',
+    'projects.title': 'Miradi Iliyotekelezwa',
+    'projects.subtitle': 'Uteuzi wa mifumo iliyobuniwa na kutolewa katika mfumo wa HenoBuild.',
+    'projects.all': 'Yote',
+    'projects.viewLive': 'Tazama moja kwa moja',
+    'projects.status.live': 'Hai',
+    'projects.status.development': 'Inaendelezwa',
+    'projects.status.concept': 'Dhana',
+
+    'assistant.title': 'Msaidizi wa HenoBuild',
+    'assistant.subtitle': 'Niulize chochote kuhusu HenoBuild',
+    'assistant.open': 'Fungua msaidizi',
+    'assistant.placeholder': 'Andika ujumbe wako...',
+    'assistant.greeting': 'Habari! Mimi ni msaidizi wa HenoBuild. Niulize kuhusu miradi yetu, huduma, au jinsi ya kuanza mradi na Henock.',
+    'assistant.error': 'Hitilafu imetokea. Tafadhali jaribu tena.',
     
     'footer.rights': 'Haki zote zimehifadhiwa.',
     'footer.founder': 'Ilianzishwa na Henock Aduma Omokoko',
